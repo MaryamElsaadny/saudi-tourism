@@ -57,6 +57,8 @@ try {
             placeID          AS id,
             placeTitle_en,
             placeTitle_ar,
+            placeCategory_en,
+            placeCategory_ar,
             placeCategory_en AS category,
             placeDesc_en     AS description,
             ticketPrice      AS price,
@@ -81,7 +83,9 @@ try {
         $p['longitude']           = $p['longitude'] ? (float) $p['longitude'] : null;
         $p['image_url']           = !empty($p['image']) ? baseUrl() . '/uploads/places/' . $p['image'] : null;
         $p['display_name']        = translateField($p, 'placeTitle');
-        $p['display_description'] = $p['description'] ?? '';
+        $p['name']                = $p['display_name'];
+        $p['category']            = translateField($p, 'placeCategory') ?: ($p['category'] ?? '');
+        $p['display_description'] = translateField($p, 'placeDesc') ?: ($p['description'] ?? '');
     }
     unset($p);
 
@@ -99,7 +103,8 @@ try {
                 e.openingHours     AS hours,
                 e.image_url,
                 e.featured,
-                s.name_en          AS season,
+                s.name_en          AS season_en,
+                s.name_ar          AS season_ar,
                 s.icon             AS season_icon
             FROM  event e
             LEFT JOIN seasons s ON s.id = e.season_id
@@ -124,7 +129,8 @@ try {
                 e.openingHours     AS hours,
                 e.image_url,
                 e.featured,
-                s.name_en          AS season,
+                s.name_en          AS season_en,
+                s.name_ar          AS season_ar,
                 s.icon             AS season_icon
             FROM  event e
             LEFT JOIN seasons s ON s.id = e.season_id
@@ -140,7 +146,9 @@ try {
         $ev['id']                  = (int)  $ev['id'];
         $ev['featured']            = (bool) $ev['featured'];
         $ev['display_name']        = translateField($ev, 'eventTitle');
-        $ev['display_description'] = $ev['description'] ?? '';
+        $ev['name']                = $ev['display_name'];
+        $ev['season']              = translateField($ev, 'season') ?: ($ev['season'] ?? '');
+        $ev['display_description'] = translateField($ev, 'eventDesc') ?: ($ev['description'] ?? '');
     }
     unset($ev);
 
@@ -169,6 +177,7 @@ try {
     foreach ($acts as &$act) {
         $act['id']           = (int) $act['id'];
         $act['display_name'] = translateField($act, 'name');
+        $act['name']         = $act['display_name'];
     }
     unset($act);
 

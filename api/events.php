@@ -7,6 +7,7 @@ header('X-Content-Type-Options: nosniff');
 header('Access-Control-Allow-Origin: *');
 
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 
 function jsonResponse(string $status, $data, int $httpCode = 200): void
@@ -100,6 +101,9 @@ try {
         $ev['featured']     = (bool) $ev['featured'];
         $ev['places_count'] = (int) $ev['places_count'];
         $ev['trips_count']  = (int) $ev['trips_count'];
+        if (empty($ev['name'])) {
+            $ev['name'] = translateField($ev, 'eventTitle');
+        }
         $ev['city_lat']     = $ev['city_lat'] ? (float) $ev['city_lat'] : null;
         $ev['city_lng']     = $ev['city_lng'] ? (float) $ev['city_lng'] : null;
         if (empty($ev['image_url'])) {
@@ -116,7 +120,8 @@ try {
         $seasons = $pdo->query('SELECT id, name, icon FROM seasons ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
     }
     foreach ($seasons as &$s) {
-        $s['id'] = (int) $s['id'];
+        $s['id']   = (int) $s['id'];
+        $s['name'] = translateField($s, 'name') ?: ($s['name'] ?? '');
     }
     unset($s);
 

@@ -62,9 +62,8 @@ try {
 
     $sql = "
         SELECT
+            p.*,
             p.photoID,
-            p.title,
-            p.photoDesc,
             p.photoFile,
             p.category,
             p.placeID,
@@ -91,13 +90,14 @@ try {
     foreach ($rows as $row) {
         $placeTitle = translateField($row, 'placeTitle');
         $tripTitle  = translateField($row, 'tripTitle');
+        $locTitle = localizedPhotoTitle($row);
         $photos[] = [
             'photoID'    => (int) $row['photoID'],
-            'title'      => $row['title'] ?? $placeTitle ?? 'Saudi Arabia',
+            'title'      => $locTitle !== '' ? $locTitle : ($placeTitle !== '' ? $placeTitle : t('gallery_default_title')),
             'photoFile'  => $row['photoFile'],
             'photoUrl'   => $base . '/uploads/photos/' . $row['photoFile'],
             'category'   => $row['category'] ?? 'general',
-            'photoDesc'  => $row['photoDesc'] ?? '',
+            'photoDesc'  => localizedPhotoDescription($row),
             'placeID'    => $row['placeID']   ? (int) $row['placeID']  : null,
             'placeTitle' => $placeTitle ?: null,
             'tripID'     => $row['trip_id']   ? (int) $row['trip_id']  : null,

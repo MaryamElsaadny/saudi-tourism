@@ -8,7 +8,7 @@ require_once __DIR__ . '/config/database.php';
 
 $id = (int) getGet('id');
 if ($id <= 0) {
-    setFlash('error', 'Invalid trip.');
+    setFlash('error', t('td_invalid_trip'));
     redirect(baseUrl() . '/trips.php');
 }
 
@@ -24,7 +24,7 @@ $stmt->execute([$id]);
 $trip = $stmt->fetch();
 
 if (!$trip) {
-    setFlash('error', 'Trip not found.');
+    setFlash('error', t('td_trip_not_found'));
     redirect(baseUrl() . '/trips.php');
 }
 
@@ -57,8 +57,8 @@ $participants = $pStmt->fetchAll();
 $alreadyJoined = false;
 if (isLoggedIn() && getUserRole() === 'tourist') {
     $jStmt = $pdo->prepare("
-        SELECT 1 FROM bookings
-        WHERE trip_id = ? AND tourist_id = ? AND " . bookingNotCancelledPredicate($pdo, 'b') . "
+        SELECT 1 FROM bookings b
+        WHERE b.trip_id = ? AND b.tourist_id = ? AND " . bookingNotCancelledPredicate($pdo, 'b') . "
     ");
     $jStmt->execute([$id, getUserId()]);
     $alreadyJoined = (bool) $jStmt->fetchColumn();
@@ -67,7 +67,7 @@ if (isLoggedIn() && getUserRole() === 'tourist') {
 // Handle Book/Join action
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'join') {
     if (!isLoggedIn() || getUserRole() !== 'tourist') {
-        setFlash('error', 'Please log in as a tourist to book trips.');
+        setFlash('error', t('td_login_to_book'));
         redirect(baseUrl() . '/auth/login.php');
     }
     if (!verifyCSRF()) {
@@ -75,47 +75,71 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
     // Re-check booking status (guard against race)
     $reCheck = $pdo->prepare("
-        SELECT 1 FROM bookings
-        WHERE trip_id = ? AND tourist_id = ? AND " . bookingNotCancelledPredicate($pdo, 'b') . "
+        SELECT 1 FROM bookings b
+        WHERE b.trip_id = ? AND b.tourist_id = ? AND " . bookingNotCancelledPredicate($pdo, 'b') . "
     ");
     $reCheck->execute([$id, getUserId()]);
     $alreadyBooked = (bool) $reCheck->fetchColumn();
 
     if ($alreadyBooked) {
-        setFlash('error', 'You have already booked this trip.');
+        setFlash('error', t('td_already_booked_flash'));
     } elseif ($status === 'closed') {
-        setFlash('error', 'This trip has been closed and is no longer accepting bookings.');
+        setFlash('error', t('td_closed_flash'));
     } elseif ($trip['current_participants'] >= $trip['max_participants']) {
-        setFlash('error', 'This trip is fully booked.');
+        setFlash('error', t('td_full_flash'));
     } elseif ($status === 'finished') {
-        setFlash('error', 'This trip has already finished.');
+        setFlash('error', t('td_finished_flash'));
     } else {
         try {
             $pdo->beginTransaction();
 
             // 1. Insert into bookings table (tourist ↔ trip relationship)
-            $pdo->prepare("
-                INSERT INTO bookings (trip_id, tourist_id, seats, booking_date, status, created_at)
-                VALUES (?, ?, 1, CURDATE(), 'pending', NOW())
-            ")->execute([$id, getUserId()]);
+            insertTripBooking($pdo, $id, (int) getUserId(), 1);
 
             // 2. Increment participant counter on trip
-            $pdo->prepare("
+            $updated = $pdo->prepare("
                 UPDATE trips
                 SET current_participants = current_participants + 1
                 WHERE id = ? AND current_participants < max_participants
-            ")->execute([$id]);
+            ");
+            $updated->execute([$id]);
+
+            if ($updated->rowCount() === 0) {
+                throw new RuntimeException('trip_full');
+            }
 
             $pdo->commit();
-            setFlash('success', 'Trip booked successfully! Check My Bookings to track your reservation.');
-        } catch (Throwable $e) {
-            $pdo->rollBack();
-            // Duplicate booking (race condition) shows a friendly message
-            if (strpos($e->getMessage(), 'Duplicate') !== false || $e->getCode() == 23000) {
-                setFlash('error', 'You have already booked this trip.');
-            } else {
-                setFlash('error', 'Could not complete your booking. Please try again.');
+            setFlash('success', t('td_book_success'));
+        } catch (RuntimeException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
             }
+            if ($e->getMessage() === 'trip_full') {
+                setFlash('error', t('td_full_flash'));
+            } else {
+                error_log('[trip-details] booking: ' . $e->getMessage());
+                setFlash('error', t('td_book_error'));
+            }
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $errCode = (int) ($e->errorInfo[1] ?? 0);
+            error_log('[trip-details] booking PDO [' . $errCode . ']: ' . $e->getMessage());
+
+            if ($errCode === 1062) {
+                setFlash('error', t('td_already_booked_flash'));
+            } elseif ($errCode === 1452) {
+                setFlash('error', t('td_book_invalid_ref'));
+            } else {
+                setFlash('error', t('td_book_error'));
+            }
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('[trip-details] booking: ' . $e->getMessage());
+            setFlash('error', t('td_book_error'));
         }
         redirect(baseUrl() . '/trip-details.php?id=' . $id);
     }
@@ -126,11 +150,22 @@ $lat = $hasCoords ? floatval($trip['latitude']) : null;
 $lng = $hasCoords ? floatval($trip['longitude']) : null;
 $imageUrl = !empty($trip['image']) ? baseUrl() . '/uploads/trips/' . $trip['image'] : null;
 
-$pageTitle = htmlspecialchars(translateField($trip, 'title'));
-$pageDesc = htmlspecialchars(substr(translateField($trip, 'description') ?? '', 0, 155));
+$tripTitleDisplay = translateField($trip, 'title');
+$tripLocationDisplay = translateField($trip, 'location');
+$tripDescDisplay = translateField($trip, 'description');
+
+$pageTitle = htmlspecialchars($tripTitleDisplay);
+$pageDesc = htmlspecialchars(substr($tripDescDisplay ?? '', 0, 155));
 
 $tripCityId = (int) ($trip['city_id'] ?? 0);
-$tripCityName = translateField($trip, 'location') ?: 'This City';
+$tripCityName = $tripLocationDisplay !== '' ? $tripLocationDisplay : t('td_city_default');
+
+$tdStatusLabels = [
+    'upcoming' => t('td_status_upcoming'),
+    'active'   => t('td_status_active'),
+    'finished' => t('td_status_finished'),
+    'closed'   => t('td_status_closed'),
+];
 
 $tripPlaces = [];
 $tripSeasons = [];
@@ -647,7 +682,7 @@ require_once __DIR__ . '/includes/header.php';
             <div class="td-hero__badges">
                 <?php
                 $statusColors = ['upcoming' => 'rgba(37,99,235,0.88)', 'active' => 'rgba(22,163,74,0.88)', 'finished' => 'rgba(107,114,128,0.88)', 'closed' => 'rgba(220,38,38,0.88)'];
-                $statusLabels = ['upcoming' => 'Upcoming', 'active' => 'Active', 'finished' => 'Finished', 'closed' => 'Closed'];
+                $statusLabels = $tdStatusLabels;
                 $statusIcons = ['upcoming' => 'fa-clock', 'active' => 'fa-circle', 'finished' => 'fa-check', 'closed' => 'fa-lock'];
                 ?>
                 <span class="trip-badge trip-badge--<?php echo $status; ?>" style="font-size:0.8rem;padding:6px 14px;">
@@ -655,10 +690,10 @@ require_once __DIR__ . '/includes/header.php';
                 </span>
                 <span class="trip-badge trip-badge--category"
                     style="font-size:0.8rem;padding:6px 14px; background:rgba(0,0,0,0.55); color:#fff; display:inline-flex; align-items:center; gap:5px;">
-                    <i class="fas fa-map-marker-alt"></i> <?php echo htmlspecialchars(translateField($trip, 'location') ?? 'City'); ?>
+                    <i class="fas fa-map-marker-alt"></i> <?php echo htmlspecialchars($tripLocationDisplay !== '' ? $tripLocationDisplay : t('td_city_default')); ?>
                 </span>
             </div>
-            <h1 class="td-hero__title"><?php echo htmlspecialchars(translateField($trip, 'title')); ?></h1>
+            <h1 class="td-hero__title"><?php echo htmlspecialchars($tripTitleDisplay); ?></h1>
         </div>
     </div>
 </div>
@@ -667,7 +702,7 @@ require_once __DIR__ . '/includes/header.php';
 <section class="section">
     <div class="container">
         <a href="<?php echo $base; ?>/trips.php" class="td-back">
-            <i class="fas fa-arrow-left"></i> Back to Trips
+            <i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('td_back_trips'); ?>
         </a>
 
         <div class="td-layout">
@@ -677,10 +712,10 @@ require_once __DIR__ . '/includes/header.php';
 
                 <!-- Description -->
                 <h2 class="td-section-title"><i class="fas fa-align-left"
-                        style="margin-right:8px;color:var(--primary);"></i>About This Trip</h2>
+                        style="margin-<?php echo isArabic() ? 'left' : 'right'; ?>:8px;color:var(--primary);"></i><?php echo t('td_about'); ?></h2>
                 <div class="td-description" style="margin-bottom:36px;">
                     <?php
-                    $desc = trim(translateField($trip, 'description') ?? '');
+                    $desc = trim($tripDescDisplay ?? '');
                     if ($desc) {
                         $paras = preg_split('/\r?\n\r?\n/', $desc);
                         foreach ($paras as $para) {
@@ -689,7 +724,7 @@ require_once __DIR__ . '/includes/header.php';
                             }
                         }
                     } else {
-                        echo '<p style="color:var(--text-light);font-style:italic;">No description available for this trip.</p>';
+                        echo '<p style="color:var(--text-light);font-style:italic;">' . htmlspecialchars(t('td_no_description')) . '</p>';
                     }
                     ?>
                 </div>
@@ -697,7 +732,7 @@ require_once __DIR__ . '/includes/header.php';
                 <!-- City Seasons -->
                 <?php if (!empty($tripSeasons)): ?>
                     <h2 class="td-section-title"><i class="fas fa-cloud-sun"
-                            style="margin-right:8px;color:var(--primary);"></i>Best Seasons for
+                            style="margin-<?php echo isArabic() ? 'left' : 'right'; ?>:8px;color:var(--primary);"></i><?php echo t('td_best_seasons'); ?>
                         <?php echo htmlspecialchars($tripCityName); ?></h2>
                     <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:36px;">
                         <?php foreach ($tripSeasons as $season): ?>
@@ -713,7 +748,7 @@ require_once __DIR__ . '/includes/header.php';
                 <!-- Places to Visit -->
                 <?php if (!empty($tripPlaces)): ?>
                     <h2 class="td-section-title"><i class="fas fa-map-marked-alt"
-                            style="margin-right:8px;color:var(--primary);"></i>Places to Visit in
+                            style="margin-<?php echo isArabic() ? 'left' : 'right'; ?>:8px;color:var(--primary);"></i><?php echo t('td_places_visit'); ?>
                         <?php echo htmlspecialchars($tripCityName); ?></h2>
                     <div
                         style="display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap:16px; margin-bottom:36px;">
@@ -754,34 +789,34 @@ require_once __DIR__ . '/includes/header.php';
 
                 <!-- Trip Schedule -->
                 <h2 class="td-section-title"><i class="fas fa-calendar-alt"
-                        style="margin-right:8px;color:var(--primary);"></i>Trip Schedule</h2>
+                        style="margin-<?php echo isArabic() ? 'left' : 'right'; ?>:8px;color:var(--primary);"></i><?php echo t('td_schedule'); ?></h2>
                 <div class="td-schedule" style="margin-bottom:36px;">
                     <div class="td-schedule-card">
                         <div class="td-schedule-card__icon"><i class="fas fa-calendar-plus"></i></div>
-                        <div class="td-schedule-card__label">Start Date</div>
+                        <div class="td-schedule-card__label"><?php echo t('td_start_date'); ?></div>
                         <div class="td-schedule-card__value">
                             <?php echo date('d M Y', strtotime($trip['start_date'])); ?></div>
                     </div>
                     <div class="td-schedule-card">
                         <div class="td-schedule-card__icon"><i class="fas fa-calendar-minus"></i></div>
-                        <div class="td-schedule-card__label">End Date</div>
+                        <div class="td-schedule-card__label"><?php echo t('td_end_date'); ?></div>
                         <div class="td-schedule-card__value"><?php echo date('d M Y', strtotime($trip['end_date'])); ?>
                         </div>
                     </div>
                     <div class="td-schedule-card">
                         <div class="td-schedule-card__icon"><i class="fas fa-hourglass-half"></i></div>
-                        <div class="td-schedule-card__label">Duration</div>
-                        <div class="td-schedule-card__value"><?php echo $duration; ?>
-                            Day<?php echo $duration !== 1 ? 's' : ''; ?></div>
+                        <div class="td-schedule-card__label"><?php echo t('td_duration'); ?></div>
+                        <div class="td-schedule-card__value"><?php echo $duration === 1
+                            ? sprintf(t('td_duration_days_one'), $duration)
+                            : sprintf(t('td_duration_days'), $duration); ?></div>
                     </div>
                 </div>
 
                 <!-- Participants Section -->
                 <h2 class="td-section-title"><i class="fas fa-users"
-                        style="margin-right:8px;color:var(--primary);"></i>Participants
+                        style="margin-<?php echo isArabic() ? 'left' : 'right'; ?>:8px;color:var(--primary);"></i><?php echo t('td_participants'); ?>
                     <small
-                        style="font-size:0.8rem;font-weight:400;color:var(--text-light);margin-left:10px;">(<?php echo count($participants); ?>
-                        joined)</small>
+                        style="font-size:0.8rem;font-weight:400;color:var(--text-light);margin-<?php echo isArabic() ? 'right' : 'left'; ?>:10px;"><?php echo sprintf(t('td_participants_joined'), count($participants)); ?></small>
                 </h2>
 
                 <?php if (!empty($participants)): ?>
@@ -801,8 +836,7 @@ require_once __DIR__ . '/includes/header.php';
                         <?php endforeach; ?>
                     </div>
                 <?php else: ?>
-                    <p style="color:var(--text-light);font-style:italic;margin-bottom:36px;">No participants yet. Be the
-                        first to join!</p>
+                    <p style="color:var(--text-light);font-style:italic;margin-bottom:36px;"><?php echo t('td_no_participants'); ?></p>
                 <?php endif; ?>
 
             </div><!-- /left -->
@@ -810,16 +844,16 @@ require_once __DIR__ . '/includes/header.php';
             <!-- RIGHT: Sticky Info Card -->
             <aside class="td-info-card">
                 <div class="td-info-card__head">
-                    <i class="fas fa-info-circle" style="margin-right:8px;"></i>Trip Information
+                    <i class="fas fa-info-circle" style="margin-<?php echo isArabic() ? 'left' : 'right'; ?>:8px;"></i><?php echo t('td_trip_info'); ?>
                 </div>
                 <div class="td-info-card__body">
 
-                    <?php if (!empty($trip['location'])): ?>
+                    <?php if ($tripLocationDisplay !== ''): ?>
                         <div class="td-info-row">
                             <div class="td-info-row__icon"><i class="fas fa-map-marker-alt"></i></div>
                             <div>
-                                <div class="td-info-row__label">Location</div>
-                                <div class="td-info-row__val"><?php echo htmlspecialchars($trip['location']); ?></div>
+                                <div class="td-info-row__label"><?php echo t('td_location'); ?></div>
+                                <div class="td-info-row__val"><?php echo htmlspecialchars($tripLocationDisplay); ?></div>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -828,7 +862,7 @@ require_once __DIR__ . '/includes/header.php';
                         <div class="td-info-row">
                             <div class="td-info-row__icon"><i class="fas fa-user-tie"></i></div>
                             <div>
-                                <div class="td-info-row__label">Guide</div>
+                                <div class="td-info-row__label"><?php echo t('td_guide'); ?></div>
                                 <div class="td-info-row__val"><?php echo htmlspecialchars($trip['guide_name']); ?></div>
                             </div>
                         </div>
@@ -839,10 +873,10 @@ require_once __DIR__ . '/includes/header.php';
                     <div class="td-info-row">
                         <div class="td-info-row__icon"><i class="fas fa-coins"></i></div>
                         <div>
-                            <div class="td-info-row__label">Price</div>
+                            <div class="td-info-row__label"><?php echo t('td_price'); ?></div>
                             <div class="td-info-row__val">
                                 <span class="price" data-price="<?php echo (float) $trip['price']; ?>">
-                                    <?php echo number_format((float) $trip['price'], 2); ?> SAR
+                                    <?php echo sprintf(t('td_price_sar'), number_format((float) $trip['price'], 2)); ?>
                                 </span>
                             </div>
                         </div>
@@ -853,13 +887,13 @@ require_once __DIR__ . '/includes/header.php';
                         <div style="display:flex;align-items:center;gap:12px;width:100%;">
                             <div class="td-info-row__icon"><i class="fas fa-users"></i></div>
                             <div>
-                                <div class="td-info-row__label">Participants</div>
+                                <div class="td-info-row__label"><?php echo t('td_participants'); ?></div>
                                 <div class="td-info-row__val">
                                     <?php echo $trip['current_participants']; ?> /
                                     <?php echo $trip['max_participants']; ?>
                                     <?php if ($trip['current_participants'] >= $trip['max_participants']): ?>
                                         <span
-                                            style="color:#dc2626;font-size:0.75rem;margin-left:5px;font-weight:700;">FULL</span>
+                                            style="color:#dc2626;font-size:0.75rem;margin-<?php echo isArabic() ? 'right' : 'left'; ?>:5px;font-weight:700;"><?php echo t('td_full'); ?></span>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -875,7 +909,7 @@ require_once __DIR__ . '/includes/header.php';
                         <div id="trip-minimap" onclick="openMapModal()" title="Click to view full map"></div>
                         <button type="button" onclick="openMapModal()" class="td-join-btn td-join-btn--primary"
                             style="margin-top:10px;background:linear-gradient(135deg,#1a5c2e,#2d7a4a);">
-                            <i class="fas fa-map-marker-alt"></i> View Location on Map
+                            <i class="fas fa-map-marker-alt"></i> <?php echo t('td_view_map'); ?>
                         </button>
                     <?php endif; ?>
 
@@ -887,36 +921,36 @@ require_once __DIR__ . '/includes/header.php';
                         <?php if (!isLoggedIn()): ?>
                             <a href="<?php echo $base; ?>/auth/login.php" class="td-join-btn td-join-btn--login"
                                 style="display:flex;margin-top:18px;">
-                                <i class="fas fa-sign-in-alt"></i> Log in to Book
+                                <i class="fas fa-sign-in-alt"></i> <?php echo t('td_login_book'); ?>
                             </a>
                         <?php elseif (getUserRole() !== 'tourist'): ?>
                             <button type="button" class="td-join-btn td-join-btn--disabled" disabled>
-                                <i class="fas fa-lock"></i> Tourists Only
+                                <i class="fas fa-lock"></i> <?php echo t('td_tourists_only'); ?>
                             </button>
                         <?php elseif ($alreadyJoined): ?>
                             <button type="button" class="td-join-btn"
                                 style="background:#f0f7f2;color:var(--primary);margin-top:18px;cursor:default;" disabled>
-                                <i class="fas fa-check-circle"></i> Already Booked
+                                <i class="fas fa-check-circle"></i> <?php echo t('td_already_booked'); ?>
                             </button>
                             <a href="<?php echo $base; ?>/tourist/my-bookings.php" class="td-join-btn td-join-btn--primary"
                                 style="margin-top:8px;background:var(--primary-dark);">
-                                <i class="fas fa-ticket-alt"></i> View My Bookings
+                                <i class="fas fa-ticket-alt"></i> <?php echo t('td_view_bookings'); ?>
                             </a>
                         <?php elseif ($status === 'closed'): ?>
                             <button type="button" class="td-join-btn td-join-btn--disabled" disabled>
-                                <i class="fas fa-lock"></i> Trip Closed
+                                <i class="fas fa-lock"></i> <?php echo t('td_trip_closed'); ?>
                             </button>
                         <?php elseif ($status === 'finished'): ?>
                             <button type="button" class="td-join-btn td-join-btn--disabled" disabled>
-                                <i class="fas fa-flag-checkered"></i> Trip Finished
+                                <i class="fas fa-flag-checkered"></i> <?php echo t('td_trip_finished'); ?>
                             </button>
                         <?php elseif ($trip['current_participants'] >= $trip['max_participants']): ?>
                             <button type="button" class="td-join-btn td-join-btn--disabled" disabled>
-                                <i class="fas fa-ban"></i> Fully Booked
+                                <i class="fas fa-ban"></i> <?php echo t('td_fully_booked'); ?>
                             </button>
                         <?php else: ?>
                             <button type="submit" class="td-join-btn td-join-btn--primary">
-                                <i class="fas fa-ticket-alt"></i> Book Trip
+                                <i class="fas fa-ticket-alt"></i> <?php echo t('td_book_trip'); ?>
                             </button>
                         <?php endif; ?>
                     </form>
@@ -935,16 +969,16 @@ require_once __DIR__ . '/includes/header.php';
             <div class="map-modal__header">
                 <div class="map-modal__title">
                     <i class="fas fa-map-marker-alt" style="margin-right:8px;"></i>
-                    <?php echo htmlspecialchars($trip['title']); ?> — Location
+                    <?php echo htmlspecialchars($tripTitleDisplay); ?> — <?php echo t('td_location'); ?>
                 </div>
-                <button class="map-modal__close" onclick="closeMapModal()" title="Close">
+                <button class="map-modal__close" onclick="closeMapModal()" title="<?php echo htmlspecialchars(t('chat_close')); ?>">
                     <i class="fas fa-times"></i>
                 </button>
             </div>
             <div class="map-modal__actions">
                 <a href="https://www.google.com/maps?q=<?php echo $lat; ?>,<?php echo $lng; ?>" target="_blank"
                     rel="noopener" class="btn btn-outline btn-sm">
-                    <i class="fas fa-external-link-alt"></i> Open in Google Maps
+                    <i class="fas fa-external-link-alt"></i> <?php echo t('td_open_google_maps'); ?>
                 </a>
                 <span style="font-size:0.83rem;color:var(--text-light);align-self:center;">
                     <i class="fas fa-crosshairs"></i>
@@ -965,7 +999,7 @@ require_once __DIR__ . '/includes/header.php';
             'use strict';
             var lat = <?php echo json_encode($lat); ?>;
             var lng = <?php echo json_encode($lng); ?>;
-            var title = <?php echo json_encode(translateField($trip, 'title'), JSON_UNESCAPED_UNICODE); ?>;
+            var title = <?php echo json_encode($tripTitleDisplay, JSON_UNESCAPED_UNICODE); ?>;
 
             var miniMap = null;
             var fullMap = null;

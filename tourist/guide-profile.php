@@ -5,7 +5,7 @@ require_once __DIR__ . '/../config/database.php';
 
 $guideID = isset($_GET['id']) ? intval($_GET['id']) : 0;
 if ($guideID <= 0) {
-    setFlash('error', 'Invalid guide.');
+    setFlash('error', t('tourist_gp_invalid'));
     redirect(baseUrl() . '/index.php');
 }
 
@@ -21,7 +21,7 @@ $stmt->execute([$guideID]);
 $guide = $stmt->fetch();
 
 if (!$guide) {
-    setFlash('error', 'Guide not found or inactive.');
+    setFlash('error', t('tourist_gp_not_found'));
     redirect(baseUrl() . '/index.php');
 }
 
@@ -89,7 +89,7 @@ if ($isTouristLoggedIn) {
     $existingReview = $exStmt->fetch();
 }
 
-$pageTitle = htmlspecialchars($guide['tourName']) . ' — Guide Profile';
+$pageTitle = htmlspecialchars($guide['tourName']) . ' — ' . t('tourist_gp_title_suffix');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -497,7 +497,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <span><i class="fas fa-language"></i> <?php echo htmlspecialchars($guide['tourLanguages']); ?></span>
                     <?php endif; ?>
                     <?php if (!empty($guide['experYears'])): ?>
-                    <span><i class="fas fa-award"></i> <?php echo htmlspecialchars($guide['experYears']); ?> yrs experience</span>
+                    <span><i class="fas fa-award"></i> <?php echo sprintf(t('tourist_gp_experience'), (int) $guide['experYears']); ?></span>
                     <?php endif; ?>
                     <?php if (!empty($guide['tourPhone'])): ?>
                     <span><i class="fas fa-phone"></i> <?php echo htmlspecialchars($guide['tourPhone']); ?></span>
@@ -512,7 +512,9 @@ require_once __DIR__ . '/../includes/header.php';
                             <i class="<?php echo $s <= round($avgRating) ? 'fas' : 'far'; ?> fa-star"></i>
                         <?php endfor; ?>
                     </span>
-                    <span class="gp-rating-reviews"><?php echo $totalReviews; ?> review<?php echo $totalReviews !== 1 ? 's' : ''; ?></span>
+                    <span class="gp-rating-reviews"><?php echo $totalReviews === 1
+                        ? sprintf(t('tourist_gp_reviews_count'), $totalReviews)
+                        : sprintf(t('tourist_gp_reviews_count_plural'), $totalReviews); ?></span>
                 </div>
 
                 <?php if (!empty($guide['bio'])): ?>
@@ -524,15 +526,15 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php if ($isTouristLoggedIn): ?>
                     <a href="<?php echo $base; ?>/tourist/chat.php?guide_id=<?php echo $guideID; ?>"
                        class="gp-btn-primary">
-                        <i class="fas fa-comment-dots"></i> Message Guide
+                        <i class="fas fa-comment-dots"></i> <?php echo t('tourist_gp_chat'); ?>
                     </a>
                     <?php else: ?>
                     <a href="<?php echo $base; ?>/auth/login.php" class="gp-btn-primary">
-                        <i class="fas fa-sign-in-alt"></i> Login to Message
+                        <i class="fas fa-sign-in-alt"></i> <?php echo t('nav_login'); ?>
                     </a>
                     <?php endif; ?>
                     <a href="#reviews" class="gp-btn-outline">
-                        <i class="fas fa-star"></i> See Reviews
+                        <i class="fas fa-star"></i> <?php echo t('tourist_gp_see_reviews'); ?>
                     </a>
                 </div>
             </div>
@@ -550,22 +552,22 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="gp-stat">
                 <span class="gp-stat-icon">⭐</span>
                 <span class="gp-stat-val"><?php echo $avgRating ?: '—'; ?></span>
-                <div class="gp-stat-label">Avg Rating</div>
+                <div class="gp-stat-label"><?php echo t('tourist_reviews_overall'); ?></div>
             </div>
             <div class="gp-stat">
                 <span class="gp-stat-icon">🧭</span>
                 <span class="gp-stat-val"><?php echo $totalTours; ?></span>
-                <div class="gp-stat-label">Tours Guided</div>
+                <div class="gp-stat-label"><?php echo t('tourist_gp_stats_trips'); ?></div>
             </div>
             <div class="gp-stat">
                 <span class="gp-stat-icon">📍</span>
                 <span class="gp-stat-val"><?php echo $totalPlaces; ?></span>
-                <div class="gp-stat-label">Places Featured</div>
+                <div class="gp-stat-label"><?php echo t('tourist_gp_places'); ?></div>
             </div>
             <div class="gp-stat">
                 <span class="gp-stat-icon">👥</span>
                 <span class="gp-stat-val"><?php echo $totalTourists; ?></span>
-                <div class="gp-stat-label">Tourists Joined</div>
+                <div class="gp-stat-label"><?php echo t('tourist_gp_stats_tourists'); ?></div>
             </div>
         </div>
     </div>
@@ -576,7 +578,7 @@ require_once __DIR__ . '/../includes/header.php';
      ══════════════════════════════════════════════════ -->
 <section class="section gp-section">
     <div class="container">
-        <h2 class="gp-section-title"><i class="fas fa-map-marked-alt" style="color:var(--gp-green);"></i> Places to Explore</h2>
+        <h2 class="gp-section-title"><i class="fas fa-map-marked-alt" style="color:var(--gp-green);"></i> <?php echo t('tourist_gp_places'); ?></h2>
 
         <?php if (!empty($places)): ?>
         <div class="gp-slider-wrap">
@@ -618,7 +620,7 @@ require_once __DIR__ . '/../includes/header.php';
      ══════════════════════════════════════════════════ -->
 <section class="section gp-section" id="reviews" style="background:#f9fafb; border-radius:var(--gp-radius); margin-bottom:40px; padding:40px 0;">
     <div class="container">
-        <h2 class="gp-section-title"><i class="fas fa-comments" style="color:var(--gp-gold);"></i> Tourist Reviews</h2>
+        <h2 class="gp-section-title"><i class="fas fa-comments" style="color:var(--gp-gold);"></i> <?php echo t('tourist_gp_reviews_title'); ?></h2>
 
         <?php if (!empty($reviews)): ?>
         <div class="gp-reviews-grid">
@@ -645,7 +647,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php else: ?>
         <div class="gp-no-reviews">
             <i class="fas fa-comment-slash"></i>
-            <p>No reviews yet. Be the first to review this guide!</p>
+            <p><?php echo t('tourist_gp_no_reviews'); ?></p>
         </div>
         <?php endif; ?>
     </div>

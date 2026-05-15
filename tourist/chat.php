@@ -1,9 +1,10 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('tourist');
 
-$pageTitle = 'Chat';
+$pageTitle = t('chat_tourist_title');
 $touristID = (int)getUserId();
 $activeGuideID = isset($_GET['guide']) ? (int)$_GET['guide'] : 0;
 
@@ -41,12 +42,12 @@ if ($activeGuideID) {
 }
 
 function onlineSince($lastSeen): array {
-    if (!$lastSeen) return ['online'=>false,'label'=>'Offline'];
+    if (!$lastSeen) return ['online'=>false,'label'=>t('chat_offline')];
     $diff = time() - strtotime($lastSeen);
-    if ($diff < 180) return ['online'=>true,'label'=>'Online now'];
-    if ($diff < 3600) return ['online'=>false,'label'=>'Last seen '.round($diff/60).' min ago'];
-    if ($diff < 86400) return ['online'=>false,'label'=>'Last seen '.round($diff/3600).' hr ago'];
-    return ['online'=>false,'label'=>'Last seen '.date('d M', strtotime($lastSeen))];
+    if ($diff < 180) return ['online'=>true,'label'=>t('chat_online_now')];
+    if ($diff < 3600) return ['online'=>false,'label'=>sprintf(t('chat_last_seen_min'), max(1, (int) round($diff / 60)))];
+    if ($diff < 86400) return ['online'=>false,'label'=>sprintf(t('chat_last_seen_hr'), max(1, (int) round($diff / 3600)))];
+    return ['online'=>false,'label'=>date('d M', strtotime($lastSeen))];
 }
 
 require_once __DIR__ . '/../includes/header.php';
@@ -108,25 +109,25 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <div class="page-banner" style="background-image:url('<?php echo photoUrl("شات السياح.jpeg"); ?>');background-size:cover;background-position:center;">
-    <h1>Chat with Tour Guides</h1>
+    <h1><?php echo t('chat_tourist_title'); ?></h1>
 </div>
 
 <section class="section" style="background:var(--bg-light);padding-bottom:40px;">
 <div class="container">
-    <a href="<?php echo $base; ?>/tourist/index.php" class="btn btn-outline" style="margin-bottom:16px;display:inline-flex;align-items:center;gap:8px;font-size:.88rem;"><i class="fas fa-arrow-left"></i> Dashboard</a>
+    <a href="<?php echo $base; ?>/tourist/index.php" class="btn btn-outline" style="margin-bottom:16px;display:inline-flex;align-items:center;gap:8px;font-size:.88rem;"><i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('dash_back'); ?></a>
 
     <div class="chat-page">
 
         <!-- ===== SIDEBAR ===== -->
         <div class="chat-sidebar">
             <div class="sidebar-search">
-                <input type="text" id="sidebarSearch" placeholder="Search guides..." oninput="filterSidebar(this.value)">
+                <input type="text" id="sidebarSearch" placeholder="<?php echo htmlspecialchars(t('chat_search_guides')); ?>" oninput="filterSidebar(this.value)">
             </div>
             <div class="sidebar-scroll" id="sidebarScroll">
 
                 <!-- Active Conversations -->
                 <?php if (!empty($conversations)): ?>
-                <div class="sidebar-section-label">💬 Conversations</div>
+                <div class="sidebar-section-label">💬 <?php echo t('chat_conversations'); ?></div>
                 <?php foreach ($conversations as $c):
                     $st = onlineSince($c['lastSeen']);
                     $isActive = $c['tourID'] == $activeGuideID;
@@ -134,9 +135,9 @@ require_once __DIR__ . '/../includes/header.php';
                 <a href="?guide=<?php echo $c['tourID']; ?>" class="conv-item<?php echo $isActive?' active':''; ?>" data-name="<?php echo htmlspecialchars(strtolower($c['tourName'])); ?>">
                     <div class="conv-avatar-wrap">
                         <?php if (!empty($c['tourPhoto'])): ?>
-                        <img src="<?php echo $base; ?>/uploads/profiles/<?php echo htmlspecialchars($c['tourPhoto']); ?>" class="conv-avatar" alt="" title="View profile" onclick="event.preventDefault();event.stopPropagation();window.location.href='<?php echo $base; ?>/tourist/guide-profile.php?id=<?php echo $c['tourID']; ?>';">
+                        <img src="<?php echo $base; ?>/uploads/profiles/<?php echo htmlspecialchars($c['tourPhoto']); ?>" class="conv-avatar" alt="" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>" onclick="event.preventDefault();event.stopPropagation();window.location.href='<?php echo $base; ?>/tourist/guide-profile.php?id=<?php echo $c['tourID']; ?>';">
                         <?php else: ?>
-                        <div class="conv-avatar-placeholder" title="View profile" onclick="event.preventDefault();event.stopPropagation();window.location.href='<?php echo $base; ?>/tourist/guide-profile.php?id=<?php echo $c['tourID']; ?>';"><i class="fas fa-user-tie"></i></div>
+                        <div class="conv-avatar-placeholder" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>" onclick="event.preventDefault();event.stopPropagation();window.location.href='<?php echo $base; ?>/tourist/guide-profile.php?id=<?php echo $c['tourID']; ?>';"><i class="fas fa-user-tie"></i></div>
                         <?php endif; ?>
                         <span class="<?php echo $st['online']?'online-dot':'offline-dot'; ?>"></span>
                     </div>
@@ -151,7 +152,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php endforeach; endif; ?>
 
                 <!-- Discover All Guides -->
-                <div class="sidebar-section-label">🧭 Discover Guides</div>
+                <div class="sidebar-section-label">🧭 <?php echo t('chat_discover_guides'); ?></div>
                 <?php foreach ($allGuides as $g):
                     if (in_array($g['tourID'], $chatGuideIDs)) continue; // skip already in conversations
                     $st = onlineSince($g['lastSeen']);
@@ -159,9 +160,9 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="disc-item" data-name="<?php echo htmlspecialchars(strtolower($g['tourName'])); ?>">
                     <div class="conv-avatar-wrap">
                         <?php if (!empty($g['tourPhoto'])): ?>
-                        <img src="<?php echo $base; ?>/uploads/profiles/<?php echo htmlspecialchars($g['tourPhoto']); ?>" class="conv-avatar" style="cursor:pointer;" alt="" title="View profile" onclick="window.location.href='<?php echo $base; ?>/tourist/guide-profile.php?id=<?php echo $g['tourID']; ?>';">
+                        <img src="<?php echo $base; ?>/uploads/profiles/<?php echo htmlspecialchars($g['tourPhoto']); ?>" class="conv-avatar" style="cursor:pointer;" alt="" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>" onclick="window.location.href='<?php echo $base; ?>/tourist/guide-profile.php?id=<?php echo $g['tourID']; ?>';">
                         <?php else: ?>
-                        <div class="conv-avatar-placeholder" style="cursor:pointer;" title="View profile" onclick="window.location.href='<?php echo $base; ?>/tourist/guide-profile.php?id=<?php echo $g['tourID']; ?>';"><i class="fas fa-user-tie"></i></div>
+                        <div class="conv-avatar-placeholder" style="cursor:pointer;" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>" onclick="window.location.href='<?php echo $base; ?>/tourist/guide-profile.php?id=<?php echo $g['tourID']; ?>';"><i class="fas fa-user-tie"></i></div>
                         <?php endif; ?>
                         <span class="<?php echo $st['online']?'online-dot':'offline-dot'; ?>"></span>
                     </div>
@@ -169,7 +170,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="conv-name"><?php echo htmlspecialchars($g['tourName']); ?></div>
                         <div class="conv-last" style="color:<?php echo $st['online']?'#22c55e':'#94a3b8'; ?>;"><?php echo $st['label']; ?></div>
                     </div>
-                    <a href="?guide=<?php echo $g['tourID']; ?>" class="disc-start-btn"><i class="fas fa-comment" style="margin-right:3px;"></i>Chat</a>
+                    <a href="?guide=<?php echo $g['tourID']; ?>" class="disc-start-btn"><i class="fas fa-comment" style="margin-right:3px;"></i><?php echo t('chat_start'); ?></a>
                 </div>
                 <?php endforeach; ?>
 
@@ -185,7 +186,7 @@ require_once __DIR__ . '/../includes/header.php';
         ?>
             <!-- Header bar -->
             <div class="chat-header-bar">
-                <div class="chat-header-avatar-wrap" onclick="window.open('<?php echo $guideProfileUrl; ?>','_blank');" title="View profile">
+                <div class="chat-header-avatar-wrap" onclick="window.open('<?php echo $guideProfileUrl; ?>','_blank');" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>">
                     <?php if ($avatarUrl): ?>
                     <img src="<?php echo $avatarUrl; ?>" class="chat-header-avatar" alt="">
                     <?php else: ?>
@@ -200,7 +201,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php echo $aSt['label']; ?>
                     </div>
                 </div>
-                <a href="<?php echo $base; ?>/tourist/chat.php" style="margin-left:auto;color:#64748b;text-decoration:none;font-size:.85rem;display:flex;align-items:center;gap:4px;"><i class="fas fa-arrow-left"></i> Back</a>
+                <a href="<?php echo $base; ?>/tourist/chat.php" style="margin-left:auto;color:#64748b;text-decoration:none;font-size:.85rem;display:flex;align-items:center;gap:4px;"><i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('chat_back'); ?></a>
             </div>
 
             <!-- Messages body -->
@@ -208,7 +209,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php if (empty($messages)): ?>
                 <div style="text-align:center;color:#94a3b8;margin-top:30px;font-size:.9rem;">
                     <i class="fas fa-comments" style="font-size:2rem;opacity:.3;display:block;margin-bottom:10px;"></i>
-                    No messages yet. Say hello! 👋
+                    <?php echo t('chat_no_messages_hello'); ?>
                 </div>
                 <?php endif; ?>
                 <?php foreach ($messages as $m):
@@ -231,7 +232,7 @@ require_once __DIR__ . '/../includes/header.php';
             <!-- Input footer -->
             <div class="chat-footer">
                 <div class="chat-input-row">
-                    <input type="text" id="msgInput" placeholder="Type a message..." autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg();}">
+                    <input type="text" id="msgInput" placeholder="<?php echo htmlspecialchars(t('chat_placeholder')); ?>" autocomplete="off" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg();}">
                     <button class="chat-send-btn" onclick="sendMsg()"><i class="fas fa-paper-plane"></i></button>
                 </div>
             </div>
@@ -239,8 +240,8 @@ require_once __DIR__ . '/../includes/header.php';
         <?php else: ?>
             <div class="chat-placeholder">
                 <i class="fas fa-comments" style="font-size:3.5rem;opacity:.15;"></i>
-                <p style="font-size:1rem;font-weight:600;">Select a conversation or start a new chat</p>
-                <p style="font-size:.85rem;">Browse the guides in the sidebar →</p>
+                <p style="font-size:1rem;font-weight:600;"><?php echo t('chat_select_conv'); ?></p>
+                <p style="font-size:.85rem;"><?php echo t('chat_select_guide_sub'); ?></p>
             </div>
         <?php endif; ?>
         </div><!-- /chat-main -->
@@ -250,6 +251,14 @@ require_once __DIR__ . '/../includes/header.php';
 (function(){
 'use strict';
 var BASE = '<?php echo $base; ?>';
+var CHAT_I18N = <?php echo json_encode([
+    'justNow' => t('chat_just_now'),
+    'minAgo' => t('chat_min_ago'),
+    'hrAgo' => t('chat_hr_ago'),
+    'onlineNow' => t('chat_online_now'),
+    'lastSeenMin' => t('chat_last_seen_min'),
+    'lastSeenHr' => t('chat_last_seen_hr'),
+], JSON_UNESCAPED_UNICODE); ?>;
 var GUIDE_ID = <?php echo $activeGuideID ?: 'null'; ?>;
 var lastMsgID = <?php echo !empty($messages) ? (int)end($messages)['chatID'] : 0; ?>;
 var pollingInterval;
@@ -292,9 +301,9 @@ function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace
 
 function relTime(d){
     var sec = Math.floor((Date.now()-d.getTime())/1000);
-    if(sec<60) return 'just now';
-    if(sec<3600) return Math.floor(sec/60)+' min ago';
-    if(sec<86400) return Math.floor(sec/3600)+' hr ago';
+    if(sec<60) return CHAT_I18N.justNow;
+    if(sec<3600) return CHAT_I18N.minAgo.replace('%d', Math.floor(sec/60));
+    if(sec<86400) return CHAT_I18N.hrAgo.replace('%d', Math.floor(sec/3600));
     return d.toLocaleDateString();
 }
 
@@ -321,10 +330,10 @@ function pollStatus() {
     .then(function(r){return r.json();})
     .then(function(d){
         var el = document.getElementById('statusLabel'); if(!el) return;
-        if(d.online){ el.style.color='#22c55e'; el.innerHTML='<i class="fas fa-circle" style="font-size:.5rem;margin-right:3px;"></i>Online now'; }
+        if(d.online){ el.style.color='#22c55e'; el.innerHTML='<i class="fas fa-circle" style="font-size:.5rem;margin-right:3px;"></i>'+CHAT_I18N.onlineNow; }
         else if(d.lastSeen){
             var diff = Math.floor((Date.now()-new Date(d.lastSeen).getTime())/1000);
-            var label = diff<3600 ? 'Last seen '+Math.floor(diff/60)+' min ago' : 'Last seen '+Math.floor(diff/3600)+' hr ago';
+            var label = diff<3600 ? CHAT_I18N.lastSeenMin.replace('%d', Math.floor(diff/60)) : CHAT_I18N.lastSeenHr.replace('%d', Math.floor(diff/3600));
             el.style.color='#94a3b8'; el.textContent=label;
         }
         // Update dot in header

@@ -22,13 +22,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['booking_id'], $_POST[
     $newStatus = $_POST['new_status'];
     if (in_array($newStatus, ['confirmed', 'cancelled'])) {
         // Only allow update if booking belongs to a trip assigned to this guide
+        $statusSet = bookingStatusSqlSet($pdo, $newStatus);
         $upd = $pdo->prepare("
             UPDATE bookings b
             JOIN trips t ON t.id = b.trip_id
-            SET b.{$bookingStatusCol} = ?
+            SET {$statusSet}
             WHERE b.id = ? AND t.guide_id = ?
         ");
-        $upd->execute([$newStatus, $bookingID, $guideID]);
+        $upd->execute([$bookingID, $guideID]);
         if ($upd->rowCount() > 0) {
             setFlash('success', sprintf(t('guide_bookings_updated'), guideBookingStatusLabel($newStatus)));
         }

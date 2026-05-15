@@ -19,7 +19,7 @@ if (!in_array($filter, $allowedFilters, true)) {
 if (isset($_GET['status_update'])) {
     $tripID = intval($_GET['trip_id']);
     $newStatus = $_GET['status_update'];
-    $allowed = ['accepted', 'rejected', 'modified'];
+    $allowed = ['accepted', 'rejected', 'modified', 'deleted'];
 
     if (in_array($newStatus, $allowed, true)) {
         $notes = getGet('notes');
@@ -29,7 +29,9 @@ if (isset($_GET['status_update'])) {
     }
 
     $returnFilter = 'all';
-    if (in_array($newStatus, ['accepted', 'rejected'], true)) {
+    if ($newStatus === 'deleted') {
+        $returnFilter = 'all';
+    } elseif (in_array($newStatus, ['accepted', 'rejected'], true)) {
         $returnFilter = $newStatus;
     }
     redirect(baseUrl() . '/guide/requests.php?filter=' . urlencode($returnFilter));
@@ -42,8 +44,17 @@ $sql = "SELECT pt.*, t.touristName, t.touristEmail, t.touristPhoto
         WHERE pt.{$ptGuideCol} = ?";
 $params = [$guideID];
 
+$sql .= " AND pt.status != 'deleted' AND pt.{$ptGuideCol} IS NOT NULL";
+
+$draftWithGuide = "(pt.status = 'draft' AND pt.{$ptGuideCol} IS NOT NULL)";
+
 if ($filter === 'all') {
-    $sql .= " AND pt.status IN ('pending', 'accepted', 'rejected', 'modified')";
+    $statuses = privateTripGuideRequestStatuses();
+    $placeholders = implode(',', array_fill(0, count($statuses), '?'));
+    $sql .= " AND (pt.status IN ({$placeholders}) OR {$draftWithGuide})";
+    $params = array_merge($params, $statuses);
+} elseif ($filter === 'pending') {
+    $sql .= " AND (pt.status = 'pending' OR {$draftWithGuide})";
 } else {
     $sql .= ' AND pt.status = ?';
     $params[] = $filter;
@@ -391,8 +402,11 @@ require_once __DIR__ . '/../includes/header.php';
 
         <!-- Private Trip Requests -->
         <div id="private-requests-container">
-            <?php foreach ($privRequests as $trip): ?>
-            <div class="request-card-rich" data-status="<?php echo htmlspecialchars($trip['status']); ?>" data-trip-id="<?php echo (int) $trip['tripID']; ?>">
+            <?php foreach ($privRequests as $trip):
+                normalizePrivateTripRow($trip, $pdo);
+                $requestStatus = ($trip['status'] === 'draft') ? 'pending' : $trip['status'];
+            ?>
+            <div class="request-card-rich" data-status="<?php echo htmlspecialchars($requestStatus); ?>" data-trip-id="<?php echo (int) $trip['tripID']; ?>">
                 <div class="card-header-guide">
                     <div class="tourist-info-mini">
                         <?php if($trip['touristPhoto']): ?>
@@ -405,14 +419,14 @@ require_once __DIR__ . '/../includes/header.php';
                             <span style="font-size: 0.8rem; color: #64748b;"><?php echo htmlspecialchars($trip['touristEmail']); ?></span>
                         </div>
                     </div>
-                    <div class="trip-badge-status status-<?php echo strtolower($trip['status']); ?>">
-                        <?php echo htmlspecialchars(guideRequestStatusLabel($trip['status'])); ?>
+                    <div class="trip-badge-status status-<?php echo strtolower($requestStatus); ?>">
+                        <?php echo htmlspecialchars(guideRequestStatusLabel($requestStatus)); ?>
                     </div>
                 </div>
 
                 <div class="card-body-guide">
                     <div class="trip-essentials">
-                        <h3 style="margin:0 0 20px; color: #2e7d4f;"><?php echo htmlspecialchars($trip['Destination']); ?></h3>
+                        <h3 style="margin:0 0 20px; color: #2e7d4f;"><?php echo htmlspecialchars(localizedPrivateTripDestination($trip)); ?></h3>
                         
                         <div class="essentials-row">
                             <div class="essential-item">
@@ -483,7 +497,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
 
                 <div class="card-actions-guide">
-                    <?php if($trip['status'] === 'pending'): ?>
+                    <?php if ($requestStatus === 'pending'): ?>
                         <a href="?status_update=accepted&amp;trip_id=<?php echo (int) $trip['tripID']; ?>&amp;filter=<?php echo $filterQuery; ?>" class="btn btn-primary btn-sm js-request-action" data-next-status="accepted"><i class="fas fa-check"></i> <?php echo t('guide_requests_accept'); ?></a>
                         <button type="button" class="btn btn-outline btn-sm" onclick="openModifyModal(<?php echo (int) $trip['tripID']; ?>)"><i class="fas fa-edit"></i> <?php echo t('guide_requests_modify'); ?></button>
                         <a href="?status_update=rejected&amp;trip_id=<?php echo (int) $trip['tripID']; ?>&amp;filter=<?php echo $filterQuery; ?>" class="btn btn-danger btn-sm js-request-action" data-next-status="rejected" onclick="return confirm(<?php echo json_encode(t('guide_requests_reject_confirm')); ?>)"><i class="fas fa-times"></i> <?php echo t('guide_requests_reject'); ?></a>
@@ -492,6 +506,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <i class="fas fa-info-circle"></i> <?php echo sprintf(t('guide_requests_status_updated'), formatDate(date('Y-m-d'))); ?>
                         </span>
                     <?php endif; ?>
+                    <a href="?status_update=deleted&amp;trip_id=<?php echo (int) $trip['tripID']; ?>&amp;filter=<?php echo $filterQuery; ?>" class="btn btn-outline btn-sm" onclick="return confirm(<?php echo json_encode(t('guide_requests_delete_confirm')); ?>)" title="<?php echo htmlspecialchars(t('guide_requests_delete')); ?>"><i class="fas fa-trash-alt"></i> <?php echo t('guide_requests_delete'); ?></a>
                 </div>
             </div>
             <?php endforeach; ?>

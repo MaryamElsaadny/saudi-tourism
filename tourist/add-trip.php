@@ -1,9 +1,9 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('tourist');
 
-$pageTitle = 'Smart Trip Planner';
 $touristID = getUserId();
 $editMode = false;
 $trip = null;
@@ -14,15 +14,22 @@ if (isset($_GET['edit'])) {
     $stmt->execute([intval($_GET['edit']), $touristID]);
     $trip = $stmt->fetch();
     if (!$trip) {
-        setFlash('error', 'Trip not found.');
+        setFlash('error', t('pt_trip_not_found'));
         redirect(baseUrl() . '/tourist/manage-trips.php');
     }
+    normalizePrivateTripRow($trip, $pdo);
 }
+
+$pageTitle = $editMode ? t('tourist_add_trip_edit') : t('tourist_add_trip_new');
+ensurePrivateTripBilingualColumns($pdo);
+$formTripName = $editMode ? localizedPrivateTripDestination($trip) : '';
+$formTripDesc = $editMode ? localizedPrivateTripDescription($trip) : '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verifyCSRF()) redirect(baseUrl() . '/tourist/add-trip.php');
 
-    $destination = getPost('destination');
+    $tripName    = trim(getPost('trip_name'));
+    $tripDesc    = trim(getPost('trip_description'));
     $startDate   = getPost('start_date');
     $endDate     = getPost('end_date');
     $numPersons  = intval(getPost('num_persons', '1'));
@@ -31,26 +38,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $budgetMax   = floatval(getPost('budget_max', '5000'));
     $lat         = getPost('latitude');
     $lng         = getPost('longitude');
-    $description = getPost('description');
     $guide_id    = (getPost('guide_id') === 'auto' || getPost('guide_id') === '') ? null : intval(getPost('guide_id'));
-    
-    // Image handling
-    $tripImage = $editMode ? $trip['trip_image'] : null;
+
+    if ($tripName === '') {
+        setFlash('error', t('pt_validation_name_required'));
+        redirect(baseUrl() . '/tourist/add-trip.php' . ($editMode ? '?edit=' . intval($_POST['trip_id'] ?? 0) : ''));
+    }
+
+    $packed = privateTripPackLocalizedSave($tripName, $tripDesc, $editMode ? $trip : null);
+
+    $tripImage = $editMode ? ($trip['trip_image'] ?? null) : null;
     $uploaded = uploadFileOptimized('trip_image', __DIR__ . '/../uploads/trip_images');
     if ($uploaded && $uploaded !== 'too_large') {
         $tripImage = $uploaded;
     }
 
     $ptGuideCol = privateTripGuideColumn($pdo);
+    $hasBilingual = pdo_has_column($pdo, 'privatetrip', 'trip_name_en');
+
     if ($editMode && isset($_POST['trip_id'])) {
-        $stmt = $pdo->prepare("UPDATE privatetrip SET Destination=?, startDate=?, endDate=?, num_persons=?, trip_type=?, budget_min=?, budget_max=?, latitude=?, longitude=?, description=?, trip_image=?, {$ptGuideCol}=?, status='draft' WHERE tripID=? AND touristID=?");
-        $stmt->execute([$destination, $startDate, $endDate, $numPersons, $tripType, $budgetMin, $budgetMax, $lat, $lng, $description, $tripImage, $guide_id, intval($_POST['trip_id']), $touristID]);
-        setFlash('success', 'Trip updated! Go to Plan Trip to add places.');
+        $tripId = intval($_POST['trip_id']);
+        $tripStatus = privateTripStatusAfterSave($guide_id, $trip['status'] ?? 'draft');
+        if ($hasBilingual) {
+            $stmt = $pdo->prepare("UPDATE privatetrip SET trip_name_en=?, trip_name_ar=?, trip_description_en=?, trip_description_ar=?, Destination=?, startDate=?, endDate=?, num_persons=?, trip_type=?, budget_min=?, budget_max=?, latitude=?, longitude=?, description=?, trip_image=?, {$ptGuideCol}=?, status=? WHERE tripID=? AND touristID=?");
+            $stmt->execute([$packed['nameEn'], $packed['nameAr'], $packed['descEn'], $packed['descAr'], $packed['legacyDest'], $startDate, $endDate, $numPersons, $tripType, $budgetMin, $budgetMax, $lat, $lng, $packed['legacyDesc'], $tripImage, $guide_id, $tripStatus, $tripId, $touristID]);
+        } else {
+            $stmt = $pdo->prepare("UPDATE privatetrip SET Destination=?, startDate=?, endDate=?, num_persons=?, trip_type=?, budget_min=?, budget_max=?, latitude=?, longitude=?, description=?, trip_image=?, {$ptGuideCol}=?, status=? WHERE tripID=? AND touristID=?");
+            $stmt->execute([$packed['legacyDest'], $startDate, $endDate, $numPersons, $tripType, $budgetMin, $budgetMax, $lat, $lng, $packed['legacyDesc'], $tripImage, $guide_id, $tripStatus, $tripId, $touristID]);
+        }
+        setFlash('success', t('pt_flash_updated'));
     } else {
-        $stmt = $pdo->prepare("INSERT INTO privatetrip (touristID, Destination, startDate, endDate, num_persons, trip_type, budget_min, budget_max, latitude, longitude, description, trip_image, {$ptGuideCol}, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')");
-        $stmt->execute([$touristID, $destination, $startDate, $endDate, $numPersons, $tripType, $budgetMin, $budgetMax, $lat, $lng, $description, $tripImage, $guide_id]);
+        $tripStatus = privateTripStatusAfterSave($guide_id);
+        if ($hasBilingual) {
+            $stmt = $pdo->prepare("INSERT INTO privatetrip (touristID, trip_name_en, trip_name_ar, trip_description_en, trip_description_ar, Destination, startDate, endDate, num_persons, trip_type, budget_min, budget_max, latitude, longitude, description, trip_image, {$ptGuideCol}, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$touristID, $packed['nameEn'], $packed['nameAr'], $packed['descEn'], $packed['descAr'], $packed['legacyDest'], $startDate, $endDate, $numPersons, $tripType, $budgetMin, $budgetMax, $lat, $lng, $packed['legacyDesc'], $tripImage, $guide_id, $tripStatus]);
+        } else {
+            $stmt = $pdo->prepare("INSERT INTO privatetrip (touristID, Destination, startDate, endDate, num_persons, trip_type, budget_min, budget_max, latitude, longitude, description, trip_image, {$ptGuideCol}, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$touristID, $packed['legacyDest'], $startDate, $endDate, $numPersons, $tripType, $budgetMin, $budgetMax, $lat, $lng, $packed['legacyDesc'], $tripImage, $guide_id, $tripStatus]);
+        }
         $newTripID = $pdo->lastInsertId();
-        setFlash('success', 'Trip created! Now add some places to your plan.');
+        setFlash('success', t('pt_flash_created'));
         redirect(baseUrl() . '/tourist/trip-plan.php?trip=' . $newTripID);
     }
     redirect(baseUrl() . '/tourist/manage-trips.php');
@@ -98,12 +125,103 @@ require_once __DIR__ . '/../includes/header.php';
         font-size: 1.1rem;
     }
 
-    /* Map Section */
+    .form-section {
+        background: var(--step-bg);
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 24px;
+        margin-bottom: 28px;
+    }
+
+    .form-section-title {
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: #1e293b;
+        margin: 0 0 6px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .form-section-sub {
+        font-size: 0.88rem;
+        color: #64748b;
+        margin: 0 0 18px;
+    }
+
+    .map-section-wrap {
+        background: #fff;
+        border: 2px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 16px;
+        margin-bottom: 20px;
+    }
+
     #map-selection {
         height: 350px;
         border-radius: 12px;
-        margin-bottom: 20px;
-        border: 2px solid #e2e8f0;
+        margin-bottom: 14px;
+        border: 1px solid #e2e8f0;
+    }
+
+    .location-preview {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 14px;
+        background: #ecfdf5;
+        border: 1px solid #a7d7bc;
+        border-radius: 10px;
+        font-size: 0.9rem;
+        color: #1e293b;
+        margin-bottom: 12px;
+        min-height: 44px;
+    }
+
+    .location-preview.empty {
+        background: #f8fafc;
+        border-color: #e2e8f0;
+        color: #94a3b8;
+    }
+
+    .name-suggestion {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 12px 14px;
+        background: #fffbeb;
+        border: 1px solid #fcd34d;
+        border-radius: 10px;
+        margin-top: 12px;
+        font-size: 0.88rem;
+    }
+
+    .name-suggestion.visible { display: flex; }
+
+    .btn-use-suggestion {
+        padding: 8px 14px;
+        background: #2e7d4f;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.82rem;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .btn-use-suggestion:hover { background: #1a5c38; }
+
+    .bilingual-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+        .bilingual-grid { grid-template-columns: 1fr; }
     }
 
     /* Trip Type Pills */
@@ -305,7 +423,7 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <div class="page-banner" style="background-image: url('<?php echo photoUrl("الرحلات2.jpeg"); ?>'); height: 300px;">
-    <h1><?php echo $editMode ? 'Edit Your Private Trip' : 'Plan Your Smart Trip'; ?></h1>
+    <h1><?php echo $editMode ? t('tourist_add_trip_edit') : t('tourist_add_trip_new'); ?></h1>
 </div>
 
 <div class="container">
@@ -318,21 +436,38 @@ require_once __DIR__ . '/../includes/header.php';
 
             <!-- Step 1: Destination & Map -->
             <div class="step-header">
-                <h2>1. Where are you going?</h2>
-                <p>Drag the marker or click on the map to set your destination.</p>
+                <h2><?php echo t('pt_add_step1_title'); ?></h2>
+                <p><?php echo t('pt_add_step1_sub'); ?></p>
             </div>
 
-            <div id="map-selection"></div>
-            
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="destination"><i class="fas fa-map-pin"></i> Destination Name</label>
-                    <input type="text" id="destination" name="destination" class="form-control-rich" placeholder="e.g. Al-Ula Old Town" value="<?php echo $editMode ? htmlspecialchars($trip['Destination']) : ''; ?>" required>
-                    <input type="hidden" id="lat" name="latitude" value="<?php echo $editMode ? $trip['latitude'] : ''; ?>">
-                    <input type="hidden" id="lng" name="longitude" value="<?php echo $editMode ? $trip['longitude'] : ''; ?>">
+            <div class="form-section">
+                <p class="form-section-title"><i class="fas fa-map-marked-alt" style="color:#2e7d4f;"></i> <?php echo t('pt_map_section_title'); ?></p>
+                <p class="form-section-sub"><?php echo t('pt_map_section_hint'); ?></p>
+                <div class="map-section-wrap">
+                    <div id="map-selection"></div>
+                    <div id="location-preview" class="location-preview <?php echo ($editMode && $formTripName !== '') ? '' : 'empty'; ?>">
+                        <i class="fas fa-map-pin" style="color:#2e7d4f;"></i>
+                        <span id="location-preview-text"><?php echo $editMode ? htmlspecialchars($formTripName) : '—'; ?></span>
+                    </div>
+                    <div id="name-suggestion" class="name-suggestion">
+                        <span><strong><?php echo t('pt_suggestion_label'); ?>:</strong> <span id="suggestion-text"></span></span>
+                        <button type="button" class="btn-use-suggestion" id="btn-use-suggestion"><?php echo t('pt_use_suggestion'); ?></button>
+                    </div>
                 </div>
+                <input type="hidden" id="lat" name="latitude" value="<?php echo $editMode ? htmlspecialchars($trip['latitude'] ?? '') : ''; ?>">
+                <input type="hidden" id="lng" name="longitude" value="<?php echo $editMode ? htmlspecialchars($trip['longitude'] ?? '') : ''; ?>">
+
+                <p class="form-section-title" style="margin-top:8px;"><i class="fas fa-tag" style="color:#2e7d4f;"></i> <?php echo t('pt_name_section_title'); ?></p>
+                <p class="form-section-sub"><?php echo t('pt_name_section_sub'); ?></p>
                 <div class="form-group">
-                    <label for="trip_image"><i class="fas fa-camera"></i> Featured Image (Optional)</label>
+                    <label for="trip_name"><?php echo t('pt_add_trip_name'); ?></label>
+                    <input type="text" id="trip_name" name="trip_name" class="form-control-rich"
+                           dir="<?php echo isArabic() ? 'rtl' : 'ltr'; ?>"
+                           placeholder="<?php echo htmlspecialchars(t('pt_add_trip_name_ph')); ?>"
+                           value="<?php echo htmlspecialchars($formTripName); ?>" required>
+                </div>
+                <div class="form-group" style="margin-top:16px;">
+                    <label for="trip_image"><i class="fas fa-camera"></i> <?php echo t('pt_add_featured_image'); ?></label>
                     <input type="file" id="trip_image" name="trip_image" class="form-control-rich" accept="image/*">
                 </div>
             </div>
@@ -341,41 +476,41 @@ require_once __DIR__ . '/../includes/header.php';
 
             <!-- Step 2: Trip Details -->
             <div class="step-header">
-                <h2>2. Trip Details</h2>
-                <p>Help us understand the scale of your journey.</p>
+                <h2><?php echo t('pt_add_step2_title'); ?></h2>
+                <p><?php echo t('pt_add_step2_sub'); ?></p>
             </div>
 
             <div class="form-grid">
                 <div class="form-group">
-                    <label for="start_date">Start Date</label>
+                    <label for="start_date"><?php echo t('pt_add_start_date'); ?></label>
                     <input type="date" id="start_date" name="start_date" class="form-control-rich" value="<?php echo $editMode ? $trip['startDate'] : date('Y-m-d', strtotime('+7 days')); ?>" required>
                 </div>
                 <div class="form-group">
-                    <label for="end_date">End Date</label>
+                    <label for="end_date"><?php echo t('pt_add_end_date'); ?></label>
                     <input type="date" id="end_date" name="end_date" class="form-control-rich" value="<?php echo $editMode ? $trip['endDate'] : date('Y-m-d', strtotime('+10 days')); ?>" required>
                 </div>
                 <div class="form-group">
-                    <label for="num_persons">Number of Travelers</label>
+                    <label for="num_persons"><?php echo t('pt_add_num_travelers'); ?></label>
                     <input type="number" id="num_persons" name="num_persons" class="form-control-rich" min="1" max="50" value="<?php echo $editMode ? $trip['num_persons'] : '1'; ?>">
                 </div>
                 <div class="form-group">
-                    <label>Trip Category</label>
+                    <label><?php echo t('pt_add_category'); ?></label>
                     <div class="type-grid">
-                        <?php 
+                        <?php
                         $types = [
-                            ['id' => 'Adventure', 'icon' => 'fa-mountain-sun', 'label' => 'Adventure'],
-                            ['id' => 'Cultural', 'icon' => 'fa-landmark', 'label' => 'Cultural'],
-                            ['id' => 'Relaxation', 'icon' => 'fa-umbrella-beach', 'label' => 'Relaxation'],
-                            ['id' => 'Historical', 'icon' => 'fa-scroll', 'label' => 'Historical'],
-                            ['id' => 'Nature', 'icon' => 'fa-leaf', 'label' => 'Nature']
+                            ['id' => 'Adventure', 'icon' => 'fa-mountain-sun'],
+                            ['id' => 'Cultural', 'icon' => 'fa-landmark'],
+                            ['id' => 'Relaxation', 'icon' => 'fa-umbrella-beach'],
+                            ['id' => 'Historical', 'icon' => 'fa-scroll'],
+                            ['id' => 'Nature', 'icon' => 'fa-leaf'],
                         ];
                         $currType = $editMode ? $trip['trip_type'] : 'Cultural';
-                        foreach($types as $t): 
+                        foreach ($types as $typeItem):
                         ?>
-                        <label class="type-pill <?php echo $currType === $t['id'] ? 'active' : ''; ?>">
-                            <input type="radio" name="trip_type" value="<?php echo $t['id']; ?>" <?php echo $currType === $t['id'] ? 'checked' : ''; ?>>
-                            <i class="fas <?php echo $t['icon']; ?>"></i>
-                            <?php echo $t['label']; ?>
+                        <label class="type-pill <?php echo $currType === $typeItem['id'] ? 'active' : ''; ?>">
+                            <input type="radio" name="trip_type" value="<?php echo $typeItem['id']; ?>" <?php echo $currType === $typeItem['id'] ? 'checked' : ''; ?>>
+                            <i class="fas <?php echo $typeItem['icon']; ?>"></i>
+                            <?php echo privateTripTypeLabel($typeItem['id']); ?>
                         </label>
                         <?php endforeach; ?>
                     </div>
@@ -386,17 +521,17 @@ require_once __DIR__ . '/../includes/header.php';
 
             <!-- Step 3: Budget & Description -->
             <div class="step-header">
-                <h2>3. Budget & Notes</h2>
-                <p>Define your spending limit and share special requests.</p>
+                <h2><?php echo t('pt_add_step3_title'); ?></h2>
+                <p><?php echo t('pt_add_step3_sub'); ?></p>
             </div>
 
             <div class="form-group">
-                <label>Budget range (min - max SAR)</label>
+                <label><?php echo t('pt_add_budget_label'); ?></label>
                 <div class="budget-slider-container">
                     <div id="budget-slider"></div>
                     <div class="budget-values">
-                        <span>Min: <span id="min-val"><?php echo $editMode ? number_format($trip['budget_min']) : '500'; ?></span> SAR</span>
-                        <span>Max: <span id="max-val"><?php echo $editMode ? number_format($trip['budget_max']) : '5000'; ?></span> SAR</span>
+                        <span><?php echo t('pt_add_budget_min_word'); ?> <span id="min-val"><?php echo $editMode ? number_format($trip['budget_min']) : '500'; ?></span> <?php echo t('pt_sar'); ?></span>
+                        <span><?php echo t('pt_add_budget_max_word'); ?> <span id="max-val"><?php echo $editMode ? number_format($trip['budget_max']) : '5000'; ?></span> <?php echo t('pt_sar'); ?></span>
                     </div>
                     <input type="hidden" id="budget_min" name="budget_min" value="<?php echo $editMode ? $trip['budget_min'] : '500'; ?>">
                     <input type="hidden" id="budget_max" name="budget_max" value="<?php echo $editMode ? $trip['budget_max'] : '5000'; ?>">
@@ -404,24 +539,26 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
 
             <div class="form-group">
-                <label for="description">Trip Vision / Description</label>
-                <textarea id="description" name="description" class="form-control-rich" rows="5" placeholder="What kind of activities do you enjoy? Are there specific places you must visit?"><?php echo $editMode ? htmlspecialchars($trip['description'] ?? '') : ''; ?></textarea>
+                <label for="trip_description"><?php echo t('pt_add_trip_description'); ?></label>
+                <textarea id="trip_description" name="trip_description" class="form-control-rich" rows="5"
+                          dir="<?php echo isArabic() ? 'rtl' : 'ltr'; ?>"
+                          placeholder="<?php echo htmlspecialchars(t('pt_add_trip_description_ph')); ?>"><?php echo htmlspecialchars($formTripDesc); ?></textarea>
             </div>
 
             <hr style="margin: 50px 0; border: 0; border-top: 1px solid #e2e8f0;">
 
             <!-- Step 4: Guide Selection -->
             <div class="step-header">
-                <h2>4. Select Your Expert Guide</h2>
-                <p>Pick a specific guide or let us find the best match for you.</p>
+                <h2><?php echo t('pt_add_step4_title'); ?></h2>
+                <p><?php echo t('pt_add_step4_sub'); ?></p>
             </div>
 
             <div class="guide-selection-grid">
                 <label class="auto-assign-card <?php echo ($editMode && $trip['guide_id']) ? '' : 'active'; ?>">
                     <input type="radio" name="guide_id" value="auto" <?php echo ($editMode && $trip['guide_id']) ? '' : 'checked'; ?> style="display:none;">
                     <i class="fas fa-magic" style="font-size: 1.8rem; margin-bottom: 10px; display: block;"></i>
-                    <h4 style="margin:0;">Assign Automatically</h4>
-                    <p style="margin:5px 0 0; font-size: 0.85rem; color: #64748b;">Smart matching based on trip type</p>
+                    <h4 style="margin:0;"><?php echo t('pt_add_auto_assign'); ?></h4>
+                    <p style="margin:5px 0 0; font-size: 0.85rem; color: #64748b;"><?php echo t('pt_add_auto_assign_sub'); ?></p>
                 </label>
 
                 <?php foreach($guides as $g): ?>
@@ -442,8 +579,8 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
 
             <button type="submit" class="btn-save-trip" id="saveTripBtn">
-                <?php echo $editMode ? 'Update My Trip' : 'Create Trip & Start Planning'; ?>
-                <i class="fas fa-chevron-right"></i>
+                <?php echo $editMode ? t('pt_add_save_update') : t('pt_add_save_create'); ?>
+                <i class="fas fa-chevron-<?php echo isArabic() ? 'left' : 'right'; ?>"></i>
             </button>
         </form>
     </div>
@@ -451,10 +588,16 @@ require_once __DIR__ . '/../includes/header.php';
 
 <script>
     // Loading state on form submit
-    document.getElementById('tripForm').addEventListener('submit', function() {
+    document.getElementById('tripForm').addEventListener('submit', function(e) {
+        const nameVal = (document.getElementById('trip_name').value || '').trim();
+        if (!nameVal) {
+            e.preventDefault();
+            alert(<?php echo json_encode(t('pt_validation_name_required')); ?>);
+            return;
+        }
         const btn = document.getElementById('saveTripBtn');
         btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + <?php echo json_encode(t('pt_add_saving')); ?>;
     });
 </script>
 
@@ -464,39 +607,129 @@ require_once __DIR__ . '/../includes/header.php';
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/noUiSlider/15.7.1/nouislider.min.css" />
 
 <script>
-    // 1. Interactive Map
+    const PT_FORM = <?php echo json_encode([
+        'isArabic' => isArabic(),
+        'locationPreview' => t('pt_location_preview'),
+    ], JSON_UNESCAPED_UNICODE); ?>;
+
     const startLat = <?php echo ($editMode && $trip['latitude']) ? $trip['latitude'] : '24.7136'; ?>;
     const startLng = <?php echo ($editMode && $trip['longitude']) ? $trip['longitude'] : '46.6753'; ?>;
-    
+
+    const nameInput = document.getElementById('trip_name');
+    const previewEl = document.getElementById('location-preview');
+    const previewText = document.getElementById('location-preview-text');
+    const suggestionBox = document.getElementById('name-suggestion');
+    const suggestionText = document.getElementById('suggestion-text');
+
+    let userEditedName = !!(nameInput && nameInput.value.trim());
+    let locationSuggestion = { en: '', ar: '' };
+    let geocodeTimer = null;
+
+    if (nameInput) {
+        nameInput.addEventListener('input', function () { userEditedName = true; });
+    }
+
+    function pickPlaceName(data) {
+        const a = data.address || {};
+        return a.city || a.town || a.village || a.municipality || a.state || a.county
+            || (data.display_name ? String(data.display_name).split(',')[0].trim() : '');
+    }
+
+    function displayNameForLang() {
+        return PT_FORM.isArabic
+            ? (locationSuggestion.ar || locationSuggestion.en)
+            : (locationSuggestion.en || locationSuggestion.ar);
+    }
+
+    function updateLocationPreview(text) {
+        if (!previewEl || !previewText) return;
+        if (text) {
+            previewEl.classList.remove('empty');
+            previewText.textContent = text;
+        } else {
+            previewEl.classList.add('empty');
+            previewText.textContent = '—';
+        }
+    }
+
+    function showSuggestion() {
+        const display = displayNameForLang();
+        if (!suggestionBox || !suggestionText) return;
+        if (display && (locationSuggestion.en || locationSuggestion.ar)) {
+            suggestionText.textContent = display;
+            suggestionBox.classList.add('visible');
+        } else {
+            suggestionBox.classList.remove('visible');
+        }
+    }
+
+    function applyAutoFillIfEmpty() {
+        if (!userEditedName && nameInput && !nameInput.value.trim()) {
+            const suggested = displayNameForLang();
+            if (suggested) {
+                nameInput.value = suggested;
+            }
+        }
+    }
+
+    document.getElementById('btn-use-suggestion').addEventListener('click', function () {
+        const suggested = displayNameForLang();
+        if (suggested && nameInput) {
+            nameInput.value = suggested;
+            userEditedName = true;
+        }
+        updateLocationPreview(displayNameForLang());
+    });
+
+    function reverseGeocode(lat, lng) {
+        clearTimeout(geocodeTimer);
+        geocodeTimer = setTimeout(function () {
+            Promise.all(['en', 'ar'].map(function (lang) {
+                return fetch('https://nominatim.openstreetmap.org/reverse?lat=' + lat + '&lon=' + lng + '&format=json&accept-language=' + lang, {
+                    headers: { 'Accept-Language': lang }
+                })
+                    .then(function (r) { return r.json(); })
+                    .then(function (data) { return { lang: lang, name: pickPlaceName(data) }; })
+                    .catch(function () { return { lang: lang, name: '' }; });
+            })).then(function (results) {
+                results.forEach(function (r) {
+                    if (r.lang === 'en') locationSuggestion.en = r.name || '';
+                    if (r.lang === 'ar') locationSuggestion.ar = r.name || '';
+                });
+                const display = displayNameForLang();
+                updateLocationPreview(display);
+                showSuggestion();
+                applyAutoFillIfEmpty();
+                if (marker) {
+                    marker.bindPopup(display || '').openPopup();
+                }
+            });
+        }, 400);
+    }
+
     const map = L.map('map-selection').setView([startLat, startLng], 6);
-    
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap'
     }).addTo(map);
 
     let marker = L.marker([startLat, startLng], { draggable: true }).addTo(map);
+    const initialLabel = previewText ? previewText.textContent : '';
+    if (initialLabel && initialLabel !== '—') {
+        marker.bindPopup(initialLabel);
+    }
 
     function onMapChange(lat, lng) {
         document.getElementById('lat').value = lat.toFixed(6);
         document.getElementById('lng').value = lng.toFixed(6);
-        
-        // Reverse geocoding for UI convenience
-        fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`)
-            .then(res => res.json())
-            .then(data => {
-                const placeName = data.address.city || data.address.town || data.address.village || data.address.province || "";
-                if (placeName && !document.getElementById('destination').value) {
-                    document.getElementById('destination').value = placeName;
-                }
-            }).catch(() => {});
+        reverseGeocode(lat, lng);
     }
 
-    map.on('click', (e) => {
+    map.on('click', function (e) {
         marker.setLatLng(e.latlng);
         onMapChange(e.latlng.lat, e.latlng.lng);
     });
 
-    marker.on('dragend', () => {
+    marker.on('dragend', function () {
         const pos = marker.getLatLng();
         onMapChange(pos.lat, pos.lng);
     });

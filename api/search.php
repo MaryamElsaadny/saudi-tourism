@@ -21,12 +21,15 @@ try {
 
     // ── Mode A: Return ALL cities ─────────────────────────────
     if ($all || ($q === '' && !$cityId)) {
+        $lang   = $GLOBALS['currentLang'] ?? 'en';
+        $regExpr = sqlLocalizedExpr($pdo, 'regions', 'name', 'r', $lang);
+        $cityOrder = sqlLocalizedExpr($pdo, 'cities', 'name', 'c', $lang);
         $stmt = $pdo->prepare("
             SELECT
                 c.id, c.name_en, c.name_ar,
                 c.description_en, c.description_ar,
                 c.image_url, c.latitude, c.longitude,
-                COALESCE(r.name_en, '') AS region,
+                COALESCE({$regExpr}, '') AS region,
                 (SELECT COUNT(*) FROM place p
                  WHERE p.city_id = c.id
                    AND (p.is_deleted IS NULL OR p.is_deleted = 0)) AS place_count,
@@ -37,7 +40,7 @@ try {
             FROM cities c
             LEFT JOIN regions r ON r.id = c.region_id
             WHERE (c.is_deleted IS NULL OR c.is_deleted = 0)
-            ORDER BY COALESCE(r.name_en, c.name_en), c.name_en
+            ORDER BY COALESCE({$regExpr}, {$cityOrder}), {$cityOrder}
         ");
         $stmt->execute();
         $cities = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -49,6 +52,7 @@ try {
             $city['latitude']     = $city['latitude']  ? (float)$city['latitude']  : null;
             $city['longitude']    = $city['longitude'] ? (float)$city['longitude'] : null;
             $city['display_name'] = translateField($city, 'name');
+            $city['name']         = $city['display_name'];
         }
         unset($city);
         jsonResponse('ok', ['type' => 'all_cities', 'cities' => $cities]);
@@ -76,6 +80,8 @@ try {
         $city['latitude']     = $city['latitude']  ? (float)$city['latitude']  : null;
         $city['longitude']    = $city['longitude'] ? (float)$city['longitude'] : null;
         $city['display_name'] = translateField($city, 'name');
+        $city['name']         = $city['display_name'];
+        $city['region']       = translateField($city, 'region') ?: ($city['region'] ?? '');
         jsonResponse('ok', ['type' => 'city_lookup', 'city' => $city]);
     }
 
@@ -108,12 +114,14 @@ try {
         $city['latitude']     = $city['latitude']  ? (float)$city['latitude']  : null;
         $city['longitude']    = $city['longitude'] ? (float)$city['longitude'] : null;
         $city['display_name'] = translateField($city, 'name');
+        $city['name']         = $city['display_name'];
+        $city['region']       = translateField($city, 'region') ?: ($city['region'] ?? '');
 
         // Places
         $stmtPlaces = $pdo->prepare("
             SELECT placeID AS id,
                    placeTitle_en, placeTitle_ar,
-                   placeCategory_en AS category,
+                   placeCategory_en, placeCategory_ar,
                    placeDesc_en AS description,
                    ticketPrice AS price, openingHours AS hours,
                    placeImage AS image, avg_rating, latitude, longitude
@@ -132,6 +140,8 @@ try {
             $p['latitude']     = $p['latitude']  ? (float)$p['latitude']  : null;
             $p['longitude']    = $p['longitude'] ? (float)$p['longitude'] : null;
             $p['display_name'] = translateField($p, 'placeTitle');
+            $p['name']         = $p['display_name'];
+            $p['category']     = translateField($p, 'placeCategory') ?: ($p['category'] ?? '');
         }
         unset($p);
 
@@ -155,6 +165,7 @@ try {
         foreach ($events as &$ev) {
             $ev['id']           = (int)$ev['id'];
             $ev['display_name'] = translateField($ev, 'eventTitle');
+            $ev['name']         = $ev['display_name'];
         }
         unset($ev);
 
@@ -284,7 +295,7 @@ try {
     $stmtPlaces = $pdo->prepare("
         SELECT p.placeID AS id,
                p.placeTitle_en, p.placeTitle_ar,
-               p.placeCategory_en AS category,
+               p.placeCategory_en, p.placeCategory_ar,
                p.placeDesc_en AS description,
                p.ticketPrice AS price,
                p.placeImage AS image, p.latitude, p.longitude,
@@ -307,6 +318,9 @@ try {
         $p['city_id']      = $p['city_id'] ? (int)$p['city_id'] : null;
         $p['image_url']    = !empty($p['image']) ? baseUrl() . '/uploads/places/' . $p['image'] : null;
         $p['display_name'] = translateField($p, 'placeTitle');
+        $p['name']         = $p['display_name'];
+        $p['category']     = translateField($p, 'placeCategory') ?: ($p['category'] ?? '');
+        $p['city_name']    = translateField($p, 'city_name') ?: ($p['city_name'] ?? '');
     }
     unset($p);
 
@@ -335,6 +349,7 @@ try {
     foreach ($events as &$ev) {
         $ev['id']           = (int)$ev['id'];
         $ev['display_name'] = translateField($ev, 'eventTitle');
+        $ev['name']         = $ev['display_name'];
     }
     unset($ev);
 
@@ -358,6 +373,7 @@ try {
         $sc['latitude']     = $sc['latitude']  ? (float)$sc['latitude']  : null;
         $sc['longitude']    = $sc['longitude'] ? (float)$sc['longitude'] : null;
         $sc['display_name'] = translateField($sc, 'name');
+        $sc['name']         = $sc['display_name'];
     }
     unset($sc);
 

@@ -11,6 +11,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 
 function jsonResponse(string $status, $data, int $httpCode = 200): void
@@ -31,7 +32,7 @@ try {
 
     $nameCol  = sqlLocalizedCol($pdo, 'cities', 'name', 'c', 'name', $lang);
     $descCol  = sqlLocalizedCol($pdo, 'cities', 'description', 'c', 'description', $lang);
-    $regCol   = sqlLocalizedCol($pdo, 'regions', 'name', 'r', 'region', $lang);
+    $regExpr  = sqlLocalizedExpr($pdo, 'regions', 'name', 'r', $lang);
     $seasonNm = sqlLocalizedCol($pdo, 'seasons', 'name', 's', 'season', $lang);
 
     if ($seasonId === 0 && $seasonName !== '') {
@@ -49,7 +50,7 @@ try {
                 c.image_url,
                 c.latitude,
                 c.longitude,
-                COALESCE({$regCol}, '') AS region,
+                COALESCE({$regExpr}, '') AS region,
                 (SELECT COUNT(*) FROM place p WHERE p.city_id = c.id
                    AND (p.is_deleted IS NULL OR p.is_deleted = 0)) AS place_count,
                 (SELECT COUNT(*) FROM event e WHERE e.city_id = c.id

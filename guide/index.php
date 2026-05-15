@@ -6,7 +6,12 @@ requireRole('guide');
 $pageTitle = t('guide_dash_title');
 $guideID = getUserId();
 
-$reqCount = $pdo->prepare("SELECT COUNT(*) FROM requesttour WHERE guideID = ? AND requestState = 'wait'");
+$ptGuideCol = privateTripGuideColumn($pdo);
+$reqCount = $pdo->prepare(
+    "SELECT COUNT(*) FROM privatetrip
+     WHERE {$ptGuideCol} = ? AND status != 'deleted'
+     AND (status = 'pending' OR status = 'draft')"
+);
 $reqCount->execute([$guideID]);
 $pendingReqs = $reqCount->fetchColumn();
 

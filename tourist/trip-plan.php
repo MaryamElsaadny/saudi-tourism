@@ -13,9 +13,15 @@ $stmt->execute([$tripID, $touristID]);
 $trip = $stmt->fetch();
 
 if (!$trip) {
-    setFlash('error', 'Trip not found.');
+    setFlash('error', t('pt_trip_not_found'));
     redirect(baseUrl() . '/tourist/manage-trips.php');
 }
+
+normalizePrivateTripRow($trip, $pdo);
+$tripDestination = localizedPrivateTripDestination($trip);
+$tripTypeLabel   = privateTripTypeLabel($trip['trip_type']);
+$isPreview       = in_array($trip['status'] ?? 'draft', ['accepted', 'rejected', 'modified'], true);
+$tripStatus      = $trip['status'] ?? 'draft';
 
 // 2. Map trip_type → placeCategory (handles name variants)
 $typeMap = [
@@ -26,7 +32,10 @@ $typeMap = [
     'Nature'      => ['Nature & Desert', 'Nature', 'Adventure'],
 ];
 $tripType  = $trip['trip_type'];
-$city      = $trip['Destination'];
+$city      = localizedPrivateTripDestination($trip);
+if ($city === '' && !empty($trip['Destination'])) {
+    $city = $trip['Destination'];
+}
 $matchCats = $typeMap[$tripType] ?? [$tripType];
 
 // Build placeholders for IN(...)
@@ -86,6 +95,11 @@ try {
     );
     $stmtCoords->execute([$tripID]);
     $planCoords = $stmtCoords->fetchAll();
+    foreach ($planCoords as &$coordRow) {
+        $coordRow['placeTitle']    = translateField($coordRow, 'placeTitle');
+        $coordRow['placeLocation'] = translateField($coordRow, 'placeLocation');
+    }
+    unset($coordRow);
 } catch (Throwable $e) { $planCoords = []; }
 
 // 3c. Fetch assigned guide info
@@ -117,14 +131,13 @@ try {
 
 // 5. Invited friends for this trip
 try {
-    $stmtInv = $pdo->prepare("SELECT user_email, status FROM trip_members WHERE trip_id = ? ORDER BY created_at DESC");
-    $stmtInv->execute([$tripID]);
-    $invitedMembers = $stmtInv->fetchAll();
+    $invitedMembers = fetchTripMemberInvites($pdo, $tripID);
 } catch (Throwable $e) {
+    error_log('[trip-plan] fetch invites failed: ' . $e->getMessage());
     $invitedMembers = [];
 }
 
-$pageTitle = 'Plan Trip – ' . htmlspecialchars($trip['Destination']);
+$pageTitle = sprintf(t('tourist_plan_trip'), $tripDestination);
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -601,8 +614,11 @@ require_once __DIR__ . '/../includes/header.php';
 
 <!-- Page Banner -->
 <div class="page-banner" style="background-image: url('<?php echo photoUrl("الرحلات2.jpeg"); ?>');">
-    <h1>Plan Trip: <?php echo htmlspecialchars($trip['Destination']); ?></h1>
-    <p><?php echo formatDate($trip['startDate']); ?> — <?php echo formatDate($trip['endDate']); ?> (<?php echo $totalDays; ?> Days)</p>
+    <h1><?php echo sprintf(t('pt_plan_banner'), htmlspecialchars($tripDestination)); ?></h1>
+    <p><?php echo formatDate($trip['startDate']); ?> — <?php echo formatDate($trip['endDate']); ?> (<?php echo sprintf(t('pt_plan_days'), $totalDays); ?>)</p>
+    <?php if ($isPreview): ?>
+    <p style="margin-top:10px;font-size:.9rem;opacity:.95;"><?php echo t('pt_preview_banner'); ?></p>
+    <?php endif; ?>
 </div>
 
 <div class="section">
@@ -614,23 +630,25 @@ require_once __DIR__ . '/../includes/header.php';
                  ======================== -->
             <div class="pt-catalog">
                 <div class="catalog-header">
-                    <h2>📍 <?php echo htmlspecialchars($tripType); ?> Places</h2>
-                    <p>Showing places matching your <strong><?php echo strtolower(htmlspecialchars($tripType)); ?></strong> trip type. Use the filters to explore more.</p>
+                    <h2>📍 <?php echo sprintf(t('pt_catalog_title'), htmlspecialchars($tripTypeLabel)); ?></h2>
+                    <p><?php echo sprintf(t('pt_catalog_sub'), htmlspecialchars($tripTypeLabel)); ?></p>
                 </div>
 
                 <!-- Category filter bar -->
                 <?php
-                $allCats = $pdo->query("SELECT DISTINCT placeCategory_en FROM place WHERE placeCategory_en != '' ORDER BY placeCategory_en")->fetchAll(PDO::FETCH_COLUMN);
+                $allCats = $pdo->query("SELECT placeCategory_en, placeCategory_ar FROM place WHERE placeCategory_en != '' GROUP BY placeCategory_en ORDER BY placeCategory_en")->fetchAll(PDO::FETCH_ASSOC);
                 ?>
                 <div class="filter-bar">
-                    <span class="filter-bar-label"><i class="fas fa-filter"></i> Filter:</span>
-                    <span class="filter-pill active" data-cat="all" onclick="filterPlaces('all', this)">All Results</span>
-                    <?php foreach ($allCats as $cat):
-                        $isMatched = in_array($cat, $matchCats);
+                    <span class="filter-bar-label"><i class="fas fa-filter"></i> <?php echo t('pt_filter'); ?></span>
+                    <span class="filter-pill active" data-cat="all" onclick="filterPlaces('all', this)"><?php echo t('pt_filter_all'); ?></span>
+                    <?php foreach ($allCats as $catRow):
+                        $catEn = $catRow['placeCategory_en'];
+                        $catLabel = translateField($catRow, 'placeCategory');
+                        $isMatched = in_array($catEn, $matchCats);
                     ?>
-                    <span class="filter-pill <?php echo $isMatched ? 'matched' : ''; ?>" data-cat="<?php echo htmlspecialchars($cat); ?>"
-                          onclick="filterPlaces(<?php echo htmlspecialchars(json_encode($cat)); ?>, this)">
-                        <?php echo htmlspecialchars($cat); ?>
+                    <span class="filter-pill <?php echo $isMatched ? 'matched' : ''; ?>" data-cat="<?php echo htmlspecialchars($catEn); ?>"
+                          onclick="filterPlaces(<?php echo htmlspecialchars(json_encode($catEn)); ?>, this)">
+                        <?php echo htmlspecialchars($catLabel); ?>
                         <?php if ($isMatched): ?><i class="fas fa-check" style="font-size:.65rem"></i><?php endif; ?>
                     </span>
                     <?php endforeach; ?>
@@ -640,9 +658,9 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="place-grid">
                     <div class="pt-empty-state">
                         <i class="fas fa-search"></i>
-                        <h3>No places found</h3>
-                        <p>We couldn't find places matching "<?php echo htmlspecialchars($tripType); ?>" category.<br>Try browsing all our destinations.</p>
-                        <a href="<?php echo $base; ?>/places.php" class="btn btn-primary">Browse All Places</a>
+                        <h3><?php echo t('pt_no_places_title'); ?></h3>
+                        <p><?php echo sprintf(t('pt_no_places_sub'), htmlspecialchars($tripTypeLabel)); ?><br><?php echo t('pt_no_places_sub2'); ?></p>
+                        <a href="<?php echo $base; ?>/places.php" class="btn btn-primary"><?php echo t('pt_browse_places'); ?></a>
                     </div>
                 </div>
                 <?php else: ?>
@@ -668,7 +686,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <span><i class="fas fa-tag"></i>
                                     <?php
                                     $price = trim($p['ticketPrice'] ?? '');
-                                    echo (strtolower($price) === 'free' || $price === '0' || $price === '') ? 'Free' : htmlspecialchars($price);
+                                    echo (strtolower($price) === 'free' || $price === '0' || $price === '') ? t('pt_free') : htmlspecialchars($price);
                                     ?>
                                 </span>
                                 <?php if (!empty($p['duration_hours'])): ?>
@@ -677,13 +695,15 @@ require_once __DIR__ . '/../includes/header.php';
                             </div>
                             <p class="place-desc"><?php echo htmlspecialchars(translateField($p, 'placeDesc') ?? ''); ?></p>
                             <div class="place-actions">
+                                <?php if (!$isPreview): ?>
                                 <button class="btn-add-place" id="add-btn-<?php echo $p['placeID']; ?>"
                                         onclick="addPlaceToPlan(<?php echo $p['placeID']; ?>, this)">
-                                    <i class="fas fa-plus"></i> Add to Plan
+                                    <i class="fas fa-plus"></i> <?php echo t('pt_add_to_plan'); ?>
                                 </button>
+                                <?php endif; ?>
                                 <button class="btn-view-detail"
-                                        onclick="viewPlaceDetails(<?php echo htmlspecialchars(json_encode($p), ENT_QUOTES); ?>)"
-                                        title="View Details">
+                                        onclick="viewPlaceDetails(<?php echo htmlspecialchars(json_encode(privateTripPlaceForJs($p)), ENT_QUOTES); ?>)"
+                                        title="<?php echo htmlspecialchars(t('pt_view_details')); ?>">
                                     <i class="fas fa-eye"></i>
                                 </button>
                             </div>
@@ -702,9 +722,9 @@ require_once __DIR__ . '/../includes/header.php';
                 <!-- Trip Plan Builder -->
                 <div class="sidebar-card">
                     <div class="sidebar-card-header">
-                        <h3><i class="fas fa-map"></i> My Trip Plan
-                            <small style="font-size:.75rem; font-weight:500; color:#94a3b8; margin-left:auto;">
-                                <span id="total-places-count"><?php echo count($planItemsRaw); ?></span> places
+                        <h3><i class="fas fa-map"></i> <?php echo t('pt_my_plan'); ?>
+                            <small style="font-size:.75rem; font-weight:500; color:#94a3b8; margin-<?php echo isArabic() ? 'right' : 'left'; ?>:auto;">
+                                <?php echo sprintf(t('pt_places_in_plan'), count($planItemsRaw)); ?>
                             </small>
                         </h3>
                     </div>
@@ -714,7 +734,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php for ($i = 1; $i <= $totalDays; $i++): ?>
                             <div class="day-pill <?php echo $i === 1 ? 'active' : ''; ?>" data-day="<?php echo $i; ?>"
                                  onclick="switchDay(<?php echo $i; ?>)">
-                                Day <?php echo $i; ?>
+                                <?php echo sprintf(t('pt_day'), $i); ?>
                             </div>
                             <?php endfor; ?>
                         </div>
@@ -726,7 +746,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php if (empty($planByDay[$i])): ?>
                                 <div class="plan-empty-msg">
                                     <i class="fas fa-calendar-plus"></i>
-                                    <p>Nothing planned for Day <?php echo $i; ?> yet.<br>Add places from the left!</p>
+                                    <p><?php echo sprintf(t('pt_day_empty'), $i); ?><br><?php echo t('pt_day_empty_hint'); ?></p>
                                 </div>
                             <?php else: ?>
                                 <?php foreach ($planByDay[$i] as $item): ?>
@@ -741,12 +761,14 @@ require_once __DIR__ . '/../includes/header.php';
                                         <div class="plan-item-thumb-placeholder"><i class="fas fa-map-marker-alt"></i></div>
                                     <?php endif; ?>
                                     <div class="plan-item-info">
-                                        <h4><?php echo htmlspecialchars(translateField($item, 'placeTitle') ?? 'Unknown Place'); ?></h4>
+                                        <h4><?php echo htmlspecialchars(translateField($item, 'placeTitle') ?: t('pt_unknown_place')); ?></h4>
                                         <p><?php echo htmlspecialchars(translateField($item, 'placeLocation') ?? ''); ?></p>
                                     </div>
-                                    <button class="btn-remove" onclick="removePlace(<?php echo $item['planID']; ?>)" title="Remove">
+                                    <?php if (!$isPreview): ?>
+                                    <button class="btn-remove" onclick="removePlace(<?php echo $item['planID']; ?>)" title="<?php echo htmlspecialchars(t('pt_remove')); ?>">
                                         <i class="fas fa-times"></i>
                                     </button>
+                                    <?php endif; ?>
                                 </div>
                                 <?php endforeach; ?>
                             <?php endif; ?>
@@ -754,22 +776,28 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endfor; ?>
 
                         <!-- Stats & submit -->
-                        <?php if (!empty($trip['guide_id'])): ?>
+                        <?php if (!$isPreview && !empty($trip['guide_id'])): ?>
                             <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--pt-border);">
+                                <?php if ($tripStatus === 'pending'): ?>
+                                <p style="font-size:.88rem; color:#854d0e; text-align:center; margin:0; padding:12px; background:#fef9c3; border-radius:10px; border:1px solid #fde047;">
+                                    <i class="fas fa-clock"></i> <?php echo t('pt_request_pending_guide'); ?>
+                                </p>
+                                <?php else: ?>
                                 <button class="btn-submit-plan" id="submit-request-btn"
                                         onclick="submitTripRequest()"
                                         <?php echo count($planItemsRaw) === 0 ? 'disabled' : ''; ?>>
-                                    <i class="fas fa-paper-plane"></i> Submit Trip Request
+                                    <i class="fas fa-paper-plane"></i> <?php echo t('pt_submit_request'); ?>
                                 </button>
                                 <p style="font-size:.74rem; color:#94a3b8; text-align:center; margin:8px 0 0;">
-                                    Your guide will review and respond soon.
+                                    <?php echo t('pt_submit_hint'); ?>
                                 </p>
+                                <?php endif; ?>
                             </div>
                         <?php else: ?>
                             <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--pt-border); text-align: center;">
                                 <p style="font-size:.85rem; color:#64748b; margin:0;">
                                     <i class="fas fa-suitcase-rolling" style="font-size:1.2rem; display:block; margin-bottom:5px; color:#94a3b8;"></i>
-                                    Personal Trip Plan Saved
+                                    <?php echo t('pt_plan_saved'); ?>
                                 </p>
                             </div>
                         <?php endif; ?>
@@ -779,26 +807,26 @@ require_once __DIR__ . '/../includes/header.php';
                 <!-- Share & Invite Card -->
                 <div class="sidebar-card">
                     <div class="sidebar-card-header">
-                        <h3><i class="fas fa-share-alt"></i> Share & Invite Friends</h3>
+                        <h3><i class="fas fa-share-alt"></i> <?php echo t('pt_share_invite'); ?></h3>
                     </div>
                     <div class="sidebar-card-body">
 
                         <!-- Copy link -->
                         <p style="font-size:.83rem; color:var(--pt-muted); margin:0 0 10px;">
-                            Share this trip with anyone via a direct link:
+                            <?php echo t('pt_share_hint'); ?>
                         </p>
                         <div class="share-link-box">
                             <input type="text" class="share-link-input" id="tripShareLink" readonly
                                    value="<?php echo htmlspecialchars(baseUrl() . '/tourist/trip-plan.php?trip=' . $tripID); ?>">
                             <button class="btn-copy" id="copyLinkBtn" onclick="copyTripLink()">
-                                <i class="fas fa-link"></i> Copy
+                                <i class="fas fa-link"></i> <?php echo t('pt_copy'); ?>
                             </button>
                         </div>
 
                         <!-- Divider -->
                         <div style="display:flex; align-items:center; gap:10px; margin: 18px 0;">
                             <div style="flex:1; height:1px; background:var(--pt-border);"></div>
-                            <span style="font-size:.78rem; color:#94a3b8;">or invite by email</span>
+                            <span style="font-size:.78rem; color:#94a3b8;"><?php echo t('pt_or_invite_email'); ?></span>
                             <div style="flex:1; height:1px; background:var(--pt-border);"></div>
                         </div>
 
@@ -806,11 +834,11 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="invite-form">
                             <div class="invite-input-row">
                                 <input type="email" class="invite-email-input" id="inviteEmail"
-                                       placeholder="friend@example.com">
+                                       placeholder="<?php echo htmlspecialchars(t('pt_invite_email_ph')); ?>">
                                 <button class="btn-invite" id="inviteBtn" onclick="sendInvite()">
                                     <span class="spinner" id="inviteSpinner"></span>
                                     <i class="fas fa-envelope" id="inviteIcon"></i>
-                                    Invite
+                                    <?php echo t('pt_invite'); ?>
                                 </button>
                             </div>
                             <div class="invite-feedback" id="inviteFeedback"></div>
@@ -820,7 +848,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php if (!empty($invitedMembers)): ?>
                         <div class="invited-list" id="invitedList">
                             <p style="font-size:.78rem; color:var(--pt-muted); margin:0 0 4px; font-weight:600;">
-                                <i class="fas fa-users"></i> Already invited (<?php echo count($invitedMembers); ?>)
+                                <i class="fas fa-users"></i> <?php echo sprintf(t('pt_already_invited'), count($invitedMembers)); ?>
                             </p>
                             <?php foreach ($invitedMembers as $member): ?>
                             <div class="invited-member">
@@ -829,7 +857,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <?php echo htmlspecialchars($member['user_email']); ?>
                                 </span>
                                 <span class="badge-<?php echo $member['status']; ?>">
-                                    <?php echo ucfirst($member['status']); ?>
+                                    <?php echo htmlspecialchars(privateTripMemberStatusLabel($member['status'])); ?>
                                 </span>
                             </div>
                             <?php endforeach; ?>
@@ -844,37 +872,37 @@ require_once __DIR__ . '/../includes/header.php';
                 <!-- Trip Summary + Guide + Map -->
                 <div class="sidebar-card">
                     <div class="sidebar-card-header">
-                        <h3><i class="fas fa-info-circle"></i> Trip Summary</h3>
+                        <h3><i class="fas fa-info-circle"></i> <?php echo t('pt_trip_summary'); ?></h3>
                     </div>
                     <div class="sidebar-card-body">
                         <!-- Stats -->
                         <div style="display:flex; flex-direction:column; gap:10px; font-size:.88rem; margin-bottom:18px;">
                             <div style="display:flex; justify-content:space-between;">
-                                <span style="color:var(--pt-muted);">Destination</span>
-                                <strong style="color:var(--pt-dark);"><?php echo htmlspecialchars($trip['Destination']); ?></strong>
+                                <span style="color:var(--pt-muted);"><?php echo t('pt_summary_destination'); ?></span>
+                                <strong style="color:var(--pt-dark);"><?php echo htmlspecialchars($tripDestination); ?></strong>
                             </div>
                             <div style="display:flex; justify-content:space-between;">
-                                <span style="color:var(--pt-muted);">Duration</span>
-                                <strong style="color:var(--pt-dark);"><?php echo $totalDays; ?> Days</strong>
+                                <span style="color:var(--pt-muted);"><?php echo t('pt_summary_duration'); ?></span>
+                                <strong style="color:var(--pt-dark);"><?php echo sprintf(t('pt_plan_days'), $totalDays); ?></strong>
                             </div>
                             <div style="display:flex; justify-content:space-between;">
-                                <span style="color:var(--pt-muted);">Travelers</span>
+                                <span style="color:var(--pt-muted);"><?php echo t('pt_summary_travelers'); ?></span>
                                 <strong style="color:var(--pt-dark);"><?php echo $trip['num_persons']; ?></strong>
                             </div>
                             <div style="display:flex; justify-content:space-between;">
-                                <span style="color:var(--pt-muted);">Budget</span>
-                                <strong style="color:var(--pt-dark);"><?php echo number_format($trip['budget_min']); ?> – <?php echo number_format($trip['budget_max']); ?> SR</strong>
+                                <span style="color:var(--pt-muted);"><?php echo t('pt_summary_budget'); ?></span>
+                                <strong style="color:var(--pt-dark);"><?php echo number_format($trip['budget_min']); ?> – <?php echo number_format($trip['budget_max']); ?> <?php echo t('pt_sar'); ?></strong>
                             </div>
                             <div style="display:flex; justify-content:space-between;">
-                                <span style="color:var(--pt-muted);">Category</span>
-                                <strong style="color:var(--pt-dark);"><?php echo htmlspecialchars($trip['trip_type']); ?></strong>
+                                <span style="color:var(--pt-muted);"><?php echo t('pt_summary_category'); ?></span>
+                                <strong style="color:var(--pt-dark);"><?php echo htmlspecialchars($tripTypeLabel); ?></strong>
                             </div>
                         </div>
 
                         <!-- Guide Info -->
                         <div style="border-top:1px solid var(--pt-border); padding-top:16px; margin-bottom:16px;">
                             <p style="font-size:.75rem; font-weight:700; color:var(--pt-muted); margin:0 0 8px; text-transform:uppercase; letter-spacing:.05em;">
-                                <i class="fas fa-user-tie"></i> Assigned Guide
+                                <i class="fas fa-user-tie"></i> <?php echo t('pt_assigned_guide_heading'); ?>
                             </p>
                             <?php if ($guideInfo): ?>
                             <div class="guide-info-card">
@@ -894,7 +922,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <?php endif; ?>
                                     <div class="guide-meta">
                                         <span><i class="fas fa-star" style="color:#f59e0b;"></i>
-                                            <?php echo number_format($guideInfo['avg_rating'] ?? 0, 1); ?> rating
+                                            <?php echo sprintf(t('pt_rating'), number_format($guideInfo['avg_rating'] ?? 0, 1)); ?>
                                         </span>
                                         <?php if (!empty($guideInfo['tourLanguages'])): ?>
                                         <span><i class="fas fa-language"></i> <?php echo htmlspecialchars($guideInfo['tourLanguages']); ?></span>
@@ -905,7 +933,7 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php else: ?>
                             <div class="guide-no-assign">
                                 <i class="fas fa-magic"></i>
-                                <p>Auto-matched guide based on trip type</p>
+                                <p><?php echo t('pt_guide_auto_match'); ?></p>
                             </div>
                             <?php endif; ?>
                         </div>
@@ -913,14 +941,14 @@ require_once __DIR__ . '/../includes/header.php';
                         <!-- Mini Map -->
                         <div style="border-top:1px solid var(--pt-border); padding-top:16px;">
                             <p style="font-size:.75rem; font-weight:700; color:var(--pt-muted); margin:0 0 4px; text-transform:uppercase; letter-spacing:.05em;">
-                                <i class="fas fa-map-marked-alt"></i> Plan Locations
+                                <i class="fas fa-map-marked-alt"></i> <?php echo t('pt_plan_locations'); ?>
                             </p>
                             <?php if (!empty($planCoords)): ?>
                                 <div id="planMiniMap"></div>
                             <?php else: ?>
                                 <div class="map-empty-msg">
                                     <i class="fas fa-map"></i>
-                                    <span>Add places to see them on the map</span>
+                                    <span><?php echo t('pt_map_empty'); ?></span>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -928,7 +956,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <div style="padding-top:14px; margin-top:10px; border-top:1px solid var(--pt-border);">
                             <a href="<?php echo $base; ?>/tourist/add-trip.php?edit=<?php echo $tripID; ?>"
                                style="font-size:.82rem; color:var(--pt-green-lt); font-weight:600;">
-                                <i class="fas fa-pencil-alt"></i> Edit trip details
+                                <i class="fas fa-pencil-alt"></i> <?php echo t('pt_edit_details_link'); ?>
                             </a>
                         </div>
                     </div>
@@ -991,7 +1019,7 @@ require_once __DIR__ . '/../includes/header.php';
                     box-shadow: 0 4px 14px rgba(46,125,79,.25);
                     transition: transform .2s, box-shadow .2s;
                 " onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
-                    <i class="fas fa-plus"></i> Add to Plan
+                    <i class="fas fa-plus"></i> <?php echo t('pt_add_to_plan'); ?>
                 </button>
                 <button onclick="closePlaceModal()" style="
                     padding:12px 18px; border-radius:12px;
@@ -999,7 +1027,7 @@ require_once __DIR__ . '/../includes/header.php';
                     font-weight:600; cursor:pointer; font-size:.9rem;
                     transition: background .2s;
                 " onmouseover="this.style.background='#e2e8f0'" onmouseout="this.style.background='#f1f5f9'">
-                    Close
+                    <?php echo t('pt_close'); ?>
                 </button>
             </div>
         </div>
@@ -1014,6 +1042,38 @@ require_once __DIR__ . '/../includes/header.php';
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>
+const PT_I18N = <?php echo json_encode([
+    'isPreview' => $isPreview,
+    'addToPlan' => t('pt_add_to_plan'),
+    'adding' => t('pt_js_adding'),
+    'oops' => t('pt_js_oops'),
+    'errorGeneric' => t('pt_js_error_generic'),
+    'connectionError' => t('pt_js_connection_error'),
+    'connectionRetry' => t('pt_js_connection_retry'),
+    'removeFail' => t('pt_js_remove_fail'),
+    'submitTitle' => t('pt_js_submit_title'),
+    'submitText' => t('pt_js_submit_text'),
+    'submitYes' => t('pt_js_submit_yes'),
+    'submitNo' => t('pt_js_submit_no'),
+    'submitting' => t('pt_js_submitting'),
+    'submitRequest' => t('pt_submit_request'),
+    'submittedTitle' => t('pt_js_submitted_title'),
+    'submittedText' => t('pt_js_submitted_text'),
+    'note' => t('pt_js_note'),
+    'error' => t('pt_js_error'),
+    'copy' => t('pt_copy'),
+    'copied' => t('pt_copied'),
+    'invalidEmail' => t('pt_js_invalid_email'),
+    'inviteSaved' => t('pt_js_invite_saved'),
+    'inviteHeader' => t('pt_js_invite_header'),
+    'memberPending' => t('pt_member_pending'),
+    'filterNoResults' => t('pt_filter_no_results'),
+    'filterTryAll' => t('pt_filter_try_all'),
+    'noDescription' => t('pt_no_description'),
+    'free' => t('pt_free'),
+    'sar' => t('pt_sar'),
+], JSON_UNESCAPED_UNICODE); ?>;
+
 // === State ===
 let activeDay = 1;
 const tripId  = <?php echo $tripID; ?>;
@@ -1041,7 +1101,7 @@ function filterPlaces(cat, el) {
                 noResult = document.createElement('div');
                 noResult.className = 'pt-empty-state filter-no-result';
                 noResult.style.cssText = 'grid-column:1/-1';
-                noResult.innerHTML = '<i class="fas fa-search"></i><h3>No places in this category</h3><p>Try "All Results" to see everything.</p>';
+                noResult.innerHTML = '<i class="fas fa-search"></i><h3>' + PT_I18N.filterNoResults + '</h3><p>' + PT_I18N.filterTryAll + '</p>';
                 grid.appendChild(noResult);
             }
         } else if (noResult) {
@@ -1099,9 +1159,10 @@ function switchDay(d) {
 
 // === Add Place ===
 function addPlaceToPlan(placeId, btn) {
+    if (PT_I18N.isPreview) return;
     if (btn && btn.classList.contains('added')) return;
     if (btn) {
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Adding…';
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + PT_I18N.adding;
         btn.disabled = true;
     }
     const fd = new FormData();
@@ -1116,13 +1177,13 @@ function addPlaceToPlan(placeId, btn) {
             if (data.success) {
                 location.reload();
             } else {
-                if (btn) { btn.innerHTML = '<i class="fas fa-plus"></i> Add to Plan'; btn.disabled = false; }
-                Swal.fire({ icon: 'error', title: 'Oops', text: data.message || 'Something went wrong.', confirmButtonColor: '#2e7d4f' });
+                if (btn) { btn.innerHTML = '<i class="fas fa-plus"></i> ' + PT_I18N.addToPlan; btn.disabled = false; }
+                Swal.fire({ icon: 'error', title: PT_I18N.oops, text: data.message || PT_I18N.errorGeneric, confirmButtonColor: '#2e7d4f' });
             }
         })
         .catch(() => {
-            if (btn) { btn.innerHTML = '<i class="fas fa-plus"></i> Add to Plan'; btn.disabled = false; }
-            Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Could not reach the server. Please try again.', confirmButtonColor: '#2e7d4f' });
+            if (btn) { btn.innerHTML = '<i class="fas fa-plus"></i> ' + PT_I18N.addToPlan; btn.disabled = false; }
+            Swal.fire({ icon: 'error', title: PT_I18N.connectionError, text: PT_I18N.connectionRetry, confirmButtonColor: '#2e7d4f' });
         });
 }
 
@@ -1143,7 +1204,7 @@ function removePlace(planId) {
                 setTimeout(() => { if (el) el.remove(); location.reload(); }, 300);
             } else {
                 if (el) { el.style.opacity = '1'; el.style.transform = ''; }
-                alert('Could not remove place. Please try again.');
+                alert(PT_I18N.removeFail);
             }
         })
         .catch(() => {
@@ -1154,19 +1215,19 @@ function removePlace(planId) {
 // === Submit Trip Request ===
 function submitTripRequest() {
     Swal.fire({
-        title: 'Submit this trip request?',
-        text: 'Your guide will review your plan and get back to you.',
+        title: PT_I18N.submitTitle,
+        text: PT_I18N.submitText,
         icon: 'question',
         showCancelButton: true,
-        confirmButtonText: 'Yes, submit!',
-        cancelButtonText: 'Not yet',
+        confirmButtonText: PT_I18N.submitYes,
+        cancelButtonText: PT_I18N.submitNo,
         confirmButtonColor: '#2e7d4f'
     }).then(result => {
         if (!result.isConfirmed) return;
 
         const btn = document.getElementById('submit-request-btn');
         btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Submitting…';
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> ' + PT_I18N.submitting;
 
         const fd = new FormData();
         fd.append('action',  'submit_request');
@@ -1177,22 +1238,22 @@ function submitTripRequest() {
             .then(data => {
                 if (data.success) {
                     Swal.fire({
-                        icon: 'success', title: 'Submitted! 🎉',
-                        text: 'Your guide will review your trip plan soon.',
+                        icon: 'success', title: PT_I18N.submittedTitle,
+                        text: PT_I18N.submittedText,
                         confirmButtonColor: '#2e7d4f'
                     }).then(() => {
                         window.location.href = BASE + '/tourist/manage-trips.php';
                     });
                 } else {
-                    Swal.fire({ icon: 'warning', title: 'Note', text: data.message || 'Something went wrong.', confirmButtonColor: '#2e7d4f' });
+                    Swal.fire({ icon: 'warning', title: PT_I18N.note, text: data.message || PT_I18N.errorGeneric, confirmButtonColor: '#2e7d4f' });
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Trip Request';
+                    btn.innerHTML = '<i class="fas fa-paper-plane"></i> ' + PT_I18N.submitRequest;
                 }
             })
             .catch(() => {
-                Swal.fire({ icon: 'error', title: 'Error', text: 'Could not reach the server. Please try again.', confirmButtonColor: '#2e7d4f' });
+                Swal.fire({ icon: 'error', title: PT_I18N.error, text: PT_I18N.connectionRetry, confirmButtonColor: '#2e7d4f' });
                 btn.disabled = false;
-                btn.innerHTML = '<i class="fas fa-paper-plane"></i> Submit Trip Request';
+                btn.innerHTML = '<i class="fas fa-paper-plane"></i> ' + PT_I18N.submitRequest;
             });
     });
 }
@@ -1205,19 +1266,19 @@ function copyTripLink() {
     inp.setSelectionRange(0, 99999);
 
     navigator.clipboard.writeText(inp.value).then(() => {
-        btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+        btn.innerHTML = '<i class="fas fa-check"></i> ' + PT_I18N.copied;
         btn.classList.add('copied');
         setTimeout(() => {
-            btn.innerHTML = '<i class="fas fa-link"></i> Copy';
+            btn.innerHTML = '<i class="fas fa-link"></i> ' + PT_I18N.copy;
             btn.classList.remove('copied');
         }, 2500);
     }).catch(() => {
         // Fallback for older browsers
         document.execCommand('copy');
-        btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+        btn.innerHTML = '<i class="fas fa-check"></i> ' + PT_I18N.copied;
         btn.classList.add('copied');
         setTimeout(() => {
-            btn.innerHTML = '<i class="fas fa-link"></i> Copy';
+            btn.innerHTML = '<i class="fas fa-link"></i> ' + PT_I18N.copy;
             btn.classList.remove('copied');
         }, 2500);
     });
@@ -1236,7 +1297,7 @@ function sendInvite() {
     fb.style.display = 'none';
     fb.className = 'invite-feedback';
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        showInviteFeedback('error', '<i class="fas fa-exclamation-circle"></i>  Please enter a valid email address.');
+        showInviteFeedback('error', '<i class="fas fa-exclamation-circle"></i>  ' + PT_I18N.invalidEmail);
         return;
     }
 
@@ -1258,17 +1319,17 @@ function sendInvite() {
 
             if (data.success) {
                 emailIn.value = '';
-                showInviteFeedback('success', '<i class="fas fa-check-circle"></i>  ' + (data.message || 'Invitation saved!'));
+                showInviteFeedback('success', '<i class="fas fa-check-circle"></i>  ' + (data.message || PT_I18N.inviteSaved));
                 addInvitedMember(email);
             } else {
-                showInviteFeedback('error', '<i class="fas fa-times-circle"></i>  ' + (data.message || 'Something went wrong. Please try again.'));
+                showInviteFeedback('error', '<i class="fas fa-times-circle"></i>  ' + (data.message || PT_I18N.errorGeneric));
             }
         })
         .catch(() => {
             btn.disabled  = false;
             spinner.style.display = 'none';
             icon.style.display    = 'inline';
-            showInviteFeedback('error', '<i class="fas fa-times-circle"></i>  Connection error. Please try again.');
+            showInviteFeedback('error', '<i class="fas fa-times-circle"></i>  ' + PT_I18N.connectionRetry);
         });
 }
 
@@ -1289,7 +1350,7 @@ function addInvitedMember(email) {
         const hdr = document.createElement('p');
         hdr.className = 'invited-header-label';
         hdr.style.cssText = 'font-size:.78rem; color:var(--pt-muted); margin:0 0 4px; font-weight:600;';
-        hdr.innerHTML = '<i class="fas fa-users"></i> Already invited';
+        hdr.innerHTML = '<i class="fas fa-users"></i> ' + PT_I18N.inviteHeader;
         list.prepend(hdr);
     }
 
@@ -1297,7 +1358,7 @@ function addInvitedMember(email) {
     el.className = 'invited-member';
     el.innerHTML = `<i class="fas fa-user-circle"></i>
                     <span title="${email}">${email}</span>
-                    <span class="badge-pending">Pending</span>`;
+                    <span class="badge-pending">${PT_I18N.memberPending}</span>`;
     list.appendChild(el);
 }
 
@@ -1321,10 +1382,10 @@ function viewPlaceDetails(p) {
 
     document.getElementById('pdm-cat').textContent   = p.placeCategory || '';
     document.getElementById('pdm-title').textContent = p.placeTitle    || '';
-    document.getElementById('pdm-desc').textContent  = p.placeDesc     || 'No description available.';
+    document.getElementById('pdm-desc').textContent  = p.placeDesc     || PT_I18N.noDescription;
 
     const price = p.ticketPrice ? String(p.ticketPrice).trim() : '';
-    const priceLabel = (!price || price === '0' || price.toLowerCase() === 'free') ? 'Free' : price + ' SR';
+    const priceLabel = (!price || price === '0' || price.toLowerCase() === 'free') ? PT_I18N.free : price + ' ' + PT_I18N.sar;
     document.getElementById('pdm-meta').innerHTML = `
         <span style="display:flex;align-items:center;gap:5px;">
             <i class="fas fa-star" style="color:#f59e0b"></i>

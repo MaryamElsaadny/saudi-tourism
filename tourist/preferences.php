@@ -8,7 +8,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/translations.php';
 requireRole('tourist');
 
-$pageTitle = 'My Preferences';
+$pageTitle = t('tourist_prefs_title');
 $touristID = (int) getUserId();
 
 // ------------------------------------------------------------------
@@ -417,10 +417,10 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="pref-hero__content">
         <div class="pref-hero__eyebrow">
             <i class="fas fa-sliders-h"></i>
-            Personalisation
+            <?php echo t('tourist_prefs_eyebrow'); ?>
         </div>
-        <h1>My Travel Preferences</h1>
-        <p>Tell us what you love — we'll find the perfect trips for you</p>
+        <h1><?php echo t('tourist_prefs_title'); ?></h1>
+        <p><?php echo t('tourist_prefs_sub'); ?></p>
     </div>
 </div>
 
@@ -429,7 +429,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="pref-wrap">
 
         <a href="<?php echo baseUrl(); ?>/tourist/index.php" class="pref-back-link">
-            <i class="fas fa-arrow-left"></i> Back to Dashboard
+            <i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('dash_back'); ?>
         </a>
 
         <div class="pref-card">
@@ -440,8 +440,8 @@ require_once __DIR__ . '/../includes/header.php';
                     <i class="fas fa-star"></i>
                 </div>
                 <div class="pref-card__header-text">
-                    <h2>✨ Recommendation Preferences</h2>
-                    <p>Your preferences drive the "Recommended For You" section on the Trips page</p>
+                    <h2>✨ <?php echo t('tourist_prefs_card_title'); ?></h2>
+                    <p><?php echo t('tourist_prefs_card_sub'); ?></p>
                 </div>
             </div>
 
@@ -452,12 +452,12 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php if ($pref): ?>
                     <div class="pref-status pref-status--exists">
                         <i class="fas fa-check-circle"></i>
-                        Preferences saved — updating will refresh your recommendations instantly
+                        <?php echo t('tourist_prefs_saved'); ?>
                     </div>
                 <?php else: ?>
                     <div class="pref-status pref-status--new">
                         <i class="fas fa-info-circle"></i>
-                        No preferences set yet — save once to enable trip recommendations
+                        <?php echo t('tourist_prefs_new'); ?>
                     </div>
                 <?php endif; ?>
 
@@ -466,13 +466,13 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php echo csrfField(); ?>
 
                     <!-- ── Trip Type ── -->
-                    <p class="pref-section-label"><i class="fas fa-tags"></i> Trip Type & Location</p>
+                    <p class="pref-section-label"><i class="fas fa-tags"></i> <?php echo t('tourist_prefs_section_type'); ?></p>
 
                     <div class="pref-grid-2">
                         <div class="pref-group">
-                            <label><i class="fas fa-compass"></i> Preferred Category</label>
+                            <label><i class="fas fa-compass"></i> <?php echo t('tourist_prefs_category'); ?></label>
                             <select name="category" class="pref-select">
-                                <option value="">Select Category</option>
+                                <option value=""><?php echo t('tourist_prefs_select_cat'); ?></option>
                                 <?php
                                 $stdCats = ['entertainment', 'natural', 'heritage', 'marine', 'shopping', 'religious', 'adventure'];
                                 $savedCat = strtolower($pref['PrefCategory'] ?? '');
@@ -487,9 +487,9 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
 
                         <div class="pref-group">
-                            <label><i class="fas fa-city"></i> Preferred City</label>
+                            <label><i class="fas fa-city"></i> <?php echo t('tourist_prefs_city'); ?></label>
                             <select name="city" id="pref-city-select" class="pref-select">
-                                <option value="">Any City</option>
+                                <option value=""><?php echo t('tourist_prefs_any_city'); ?></option>
                                 <?php
                                 $dbCities = [];
                                 try {
@@ -512,13 +512,13 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
 
                     <!-- ── Season Preference ── -->
-                    <p class="pref-section-label"><i class="fas fa-cloud-sun"></i> Travel Season</p>
+                    <p class="pref-section-label"><i class="fas fa-cloud-sun"></i> <?php echo t('tourist_prefs_section_season'); ?></p>
                     <div class="pref-group" style="margin-bottom:22px">
-                        <label><i class="fas fa-snowflake"></i> Preferred Season</label>
+                        <label><i class="fas fa-snowflake"></i> <?php echo t('tourist_prefs_season'); ?></label>
                         <select name="season" class="pref-select">
-                            <option value="">Any Season</option>
+                            <option value=""><?php echo t('tourist_prefs_any_season'); ?></option>
                             <?php
-                            $szns = ['Winter' => '❄️ Winter', 'Summer' => '☀️ Summer', 'Spring' => '🌸 Spring', 'Autumn' => '🍂 Autumn', 'Special' => '🎉 Special Events'];
+                            $szns = ['Winter' => t('season_winter'), 'Summer' => t('season_summer'), 'Spring' => t('season_spring'), 'Autumn' => t('season_autumn'), 'Special' => t('season_special')];
                             $savedSzn = $pref['PrefSeason'] ?? '';
                             foreach ($szns as $val => $label):
                                 $sel = ($savedSzn === $val) ? 'selected' : '';
@@ -530,15 +530,15 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
 
                     <!-- ── Activity & Budget ── -->
-                    <p class="pref-section-label"><i class="fas fa-running"></i> Activity & Budget</p>
+                    <p class="pref-section-label"><i class="fas fa-running"></i> <?php echo t('tourist_prefs_section_activity'); ?></p>
 
                     <div class="pref-grid-2">
                         <div class="pref-group">
-                            <label><i class="fas fa-hiking"></i> Preferred Activity</label>
+                            <label><i class="fas fa-hiking"></i> <?php echo t('tourist_prefs_activity'); ?></label>
                             <select name="activity" id="pref-activity-select"
                                 data-saved="<?php echo htmlspecialchars($pref['PrefActivity'] ?? ''); ?>"
                                 class="pref-select">
-                                <option value="">Any Activity</option>
+                                <option value=""><?php echo t('tourist_prefs_any_activity'); ?></option>
                                 <?php
                                 $dbActivities = [];
                                 try {
@@ -560,7 +560,7 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
 
                         <div class="pref-group">
-                            <label><i class="fas fa-money-bill-wave"></i> Budget Range (SAR)</label>
+                            <label><i class="fas fa-money-bill-wave"></i> <?php echo t('tourist_prefs_budget'); ?></label>
                             <select name="budget" class="pref-select">
                                 <?php
                                 $budgets = [
@@ -585,33 +585,45 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
 
                     <!-- ── Extras ── -->
-                    <p class="pref-section-label"><i class="fas fa-concierge-bell"></i> Extras</p>
+                    <p class="pref-section-label"><i class="fas fa-concierge-bell"></i> <?php echo t('tourist_prefs_section_travel'); ?></p>
 
                     <div class="pref-grid-2">
                         <div class="pref-group">
-                            <label><i class="fas fa-car"></i> Preferred Transport</label>
+                            <label><i class="fas fa-car"></i> <?php echo t('tourist_prefs_transport'); ?></label>
                             <select name="transport" class="pref-select">
                                 <?php
-                                $transports = ['Taxi', 'Bus', 'Train', 'Rental Car', 'Private Driver'];
+                                $transports = [
+                                    'Taxi' => t('pref_transport_taxi'),
+                                    'Bus' => t('pref_transport_bus'),
+                                    'Train' => t('pref_transport_train'),
+                                    'Rental Car' => t('pref_transport_rental'),
+                                    'Private Driver' => t('pref_transport_private'),
+                                ];
                                 $savedTrans = $pref['PrefTransport'] ?? 'Taxi';
-                                foreach ($transports as $t):
-                                    $sel = ($savedTrans === $t) ? 'selected' : '';
+                                foreach ($transports as $tVal => $tLbl):
+                                    $sel = ($savedTrans === $tVal) ? 'selected' : '';
                                     ?>
-                                    <option value="<?php echo $t; ?>" <?php echo $sel; ?>><?php echo $t; ?></option>
+                                    <option value="<?php echo htmlspecialchars($tVal); ?>" <?php echo $sel; ?>><?php echo htmlspecialchars($tLbl); ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
 
                         <div class="pref-group">
-                            <label><i class="fas fa-utensils"></i> Food Preference</label>
+                            <label><i class="fas fa-utensils"></i> <?php echo t('tourist_prefs_food'); ?></label>
                             <select name="food" class="pref-select">
                                 <?php
-                                $foods = ['Local', 'International', 'Fast Food', 'Vegetarian', 'Halal Only'];
+                                $foods = [
+                                    'Local' => t('pref_food_local'),
+                                    'International' => t('pref_food_international'),
+                                    'Fast Food' => t('pref_food_fast'),
+                                    'Vegetarian' => t('pref_food_vegetarian'),
+                                    'Halal Only' => t('pref_food_halal'),
+                                ];
                                 $savedFood = $pref['PrefFood'] ?? 'Local';
-                                foreach ($foods as $f):
-                                    $sel = ($savedFood === $f) ? 'selected' : '';
+                                foreach ($foods as $fVal => $fLbl):
+                                    $sel = ($savedFood === $fVal) ? 'selected' : '';
                                     ?>
-                                    <option value="<?php echo $f; ?>" <?php echo $sel; ?>><?php echo $f; ?></option>
+                                    <option value="<?php echo htmlspecialchars($fVal); ?>" <?php echo $sel; ?>><?php echo htmlspecialchars($fLbl); ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -621,11 +633,11 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="pref-actions">
                         <button type="submit" class="pref-btn-save">
                             <i class="fas fa-save"></i>
-                            <?php echo $pref ? 'Update Preferences' : 'Save Preferences'; ?>
+                            <?php echo t('tourist_prefs_save'); ?>
                         </button>
                         <a href="<?php echo baseUrl(); ?>/trips.php" class="pref-btn-trips">
                             <i class="fas fa-map-marked-alt"></i>
-                            View Recommended Trips
+                            <?php echo t('tourist_prefs_view_trips'); ?>
                         </a>
                     </div>
 

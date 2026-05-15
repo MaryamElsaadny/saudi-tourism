@@ -63,6 +63,28 @@ function pdo_has_column(PDO $pdo, string $table, string $column): bool
     return $cache[$key];
 }
 
+/** SELECT columns for localized review body (schema-aware). */
+function sqlReviewBodySelect(PDO $pdo, string $table, string $alias = 'r'): string
+{
+    $p = $alias !== '' ? $alias . '.' : '';
+    if (pdo_has_column($pdo, $table, 'reviewBody_en')) {
+        return "{$p}reviewBody_en, {$p}reviewBody_ar, {$p}reviewBody";
+    }
+
+    return "{$p}reviewBody";
+}
+
+/** SELECT columns for localized guide display name (schema-aware). */
+function sqlGuideNameSelect(PDO $pdo, string $alias = 'g'): string
+{
+    $p = $alias . '.';
+    if (pdo_has_column($pdo, 'tourguide', 'tourName_en')) {
+        return "{$p}tourName_en, {$p}tourName_ar, {$p}tourName";
+    }
+
+    return "{$p}tourName";
+}
+
 /**
  * SQL fragment for "booking is confirmed" — supports legacy `status` or bilingual `status_en`.
  *
@@ -70,7 +92,7 @@ function pdo_has_column(PDO $pdo, string $table, string $column): bool
  */
 function bookingConfirmedPredicate(PDO $pdo, ?string $alias = 'b'): string
 {
-    $col = pdo_has_column($pdo, 'bookings', 'status_en') ? 'status_en' : 'status';
+    $col = bookingStatusColumn($pdo);
     $prefix = ($alias !== null && $alias !== '') ? $alias . '.' : '';
 
     return $prefix . $col . " = 'confirmed'";
@@ -159,17 +181,16 @@ function bookingTripConfirmedPredicate(PDO $pdo, ?string $alias = 'bt'): string
 /** SQL: booking is not cancelled. */
 function bookingNotCancelledPredicate(PDO $pdo, ?string $alias = 'b'): string
 {
+    $col    = bookingStatusColumn($pdo);
     $prefix = ($alias !== null && $alias !== '') ? $alias . '.' : '';
-    if (pdo_has_column($pdo, 'bookings', 'status_en')) {
-        return $prefix . 'status_en != \'cancelled\'';
-    }
-    return $prefix . 'status != \'cancelled\'';
+
+    return $prefix . $col . " != 'cancelled'";
 }
 
 /** SQL: booking is pending. */
 function bookingPendingPredicate(PDO $pdo, ?string $alias = 'b'): string
 {
-    $col    = pdo_has_column($pdo, 'bookings', 'status_en') ? 'status_en' : 'status';
+    $col    = bookingStatusColumn($pdo);
     $prefix = ($alias !== null && $alias !== '') ? $alias . '.' : '';
     return $prefix . $col . " = 'pending'";
 }
@@ -177,7 +198,180 @@ function bookingPendingPredicate(PDO $pdo, ?string $alias = 'b'): string
 /** Status column for UPDATE bookings SET status = 'cancelled'. */
 function bookingStatusColumn(PDO $pdo): string
 {
-    return pdo_has_column($pdo, 'bookings', 'status_en') ? 'status_en' : 'status';
+    if (pdo_has_column($pdo, 'bookings', 'status')) {
+        return 'status';
+    }
+    if (pdo_has_column($pdo, 'bookings', 'status_en')) {
+        return 'status_en';
+    }
+    return 'status';
+}
+
+/** True when bookings uses status_en + status_ar. */
+function bookingUsesBilingualStatus(PDO $pdo): bool
+{
+    return pdo_has_column($pdo, 'bookings', 'status_en')
+        && pdo_has_column($pdo, 'bookings', 'status_ar');
+}
+
+/** Pending status values for bilingual bookings insert. */
+function bookingPendingStatusValues(): array
+{
+    return ['en' => 'pending', 'ar' => 'قيد الانتظار'];
+}
+
+/** Cancelled status values for bilingual bookings update. */
+function bookingCancelledStatusValues(): array
+{
+    return ['en' => 'cancelled', 'ar' => 'ملغي'];
+}
+
+/**
+ * Insert a pending trip booking (schema-aware).
+ *
+ * @throws PDOException
+ */
+function insertTripBooking(PDO $pdo, int $tripId, int $touristId, int $seats = 1): void
+{
+    if (bookingUsesBilingualStatus($pdo)) {
+        $pending = bookingPendingStatusValues();
+        $pdo->prepare(
+            'INSERT INTO bookings (trip_id, tourist_id, seats, booking_date, status_en, status_ar, created_at)
+             VALUES (?, ?, ?, CURDATE(), ?, ?, NOW())'
+        )->execute([$tripId, $touristId, $seats, $pending['en'], $pending['ar']]);
+
+        return;
+    }
+
+    $col = bookingStatusColumn($pdo);
+    $pdo->prepare(
+        "INSERT INTO bookings (trip_id, tourist_id, seats, booking_date, {$col}, created_at)
+         VALUES (?, ?, ?, CURDATE(), 'pending', NOW())"
+    )->execute([$tripId, $touristId, $seats]);
+}
+
+/** SET clause fragment to mark a booking cancelled (both languages when needed). */
+function bookingCancelledSqlSet(PDO $pdo): string
+{
+    return bookingStatusSqlSet($pdo, 'cancelled');
+}
+
+/** Bilingual EN/AR values for standard booking statuses. */
+function bookingStatusValuesEn(string $statusEn): array
+{
+    static $map = [
+        'pending'   => ['en' => 'pending', 'ar' => 'قيد الانتظار'],
+        'confirmed' => ['en' => 'confirmed', 'ar' => 'مؤكد'],
+        'cancelled' => ['en' => 'cancelled', 'ar' => 'ملغي'],
+    ];
+
+    return $map[$statusEn] ?? ['en' => $statusEn, 'ar' => $statusEn];
+}
+
+/** SET clause for bookings status (schema-aware). */
+function bookingStatusSqlSet(PDO $pdo, string $statusEn): string
+{
+    if (bookingUsesBilingualStatus($pdo)) {
+        $v = bookingStatusValuesEn($statusEn);
+
+        return "status_en = '{$v['en']}', status_ar = '{$v['ar']}'";
+    }
+
+    $col = bookingStatusColumn($pdo);
+
+    return "{$col} = '{$statusEn}'";
+}
+
+/** Status column on trip_members (`status` or bilingual `status_en`). */
+function tripMemberStatusColumn(PDO $pdo): string
+{
+    if (pdo_has_column($pdo, 'trip_members', 'status')) {
+        return 'status';
+    }
+    if (pdo_has_column($pdo, 'trip_members', 'status_en')) {
+        return 'status_en';
+    }
+    return 'status';
+}
+
+/** True when trip_members uses status_en + status_ar. */
+function tripMemberHasBilingualStatus(PDO $pdo): bool
+{
+    return pdo_has_column($pdo, 'trip_members', 'status_en')
+        && pdo_has_column($pdo, 'trip_members', 'status_ar');
+}
+
+/** Arabic ENUM value for pending trip_member invite. */
+function tripMemberPendingStatusAr(): string
+{
+    return 'قيد الانتظار';
+}
+
+/** Whether this email was already invited to the trip. */
+function tripMemberInviteExists(PDO $pdo, int $tripId, string $email): bool
+{
+    $stmt = $pdo->prepare(
+        'SELECT 1 FROM trip_members WHERE trip_id = ? AND LOWER(user_email) = LOWER(?) LIMIT 1'
+    );
+    $stmt->execute([$tripId, $email]);
+
+    return (bool) $stmt->fetchColumn();
+}
+
+/**
+ * Insert a pending trip_members invite.
+ *
+ * @throws PDOException
+ */
+function insertTripMemberInvite(PDO $pdo, int $tripId, string $email): void
+{
+    if (tripMemberHasBilingualStatus($pdo)) {
+        $pdo->prepare(
+            'INSERT INTO trip_members (trip_id, user_email, status_en, status_ar, created_at)
+             VALUES (?, ?, ?, ?, NOW())'
+        )->execute([$tripId, $email, 'pending', tripMemberPendingStatusAr()]);
+
+        return;
+    }
+
+    $col = tripMemberStatusColumn($pdo);
+    $pdo->prepare(
+        "INSERT INTO trip_members (trip_id, user_email, {$col}, created_at)
+         VALUES (?, ?, 'pending', NOW())"
+    )->execute([$tripId, $email]);
+}
+
+/** Invited friends for a private trip; each row has `user_email` and `status` (pending|accepted). */
+function fetchTripMemberInvites(PDO $pdo, int $tripId): array
+{
+    $statusCol = tripMemberStatusColumn($pdo);
+    $stmt      = $pdo->prepare(
+        "SELECT user_email, {$statusCol} AS status FROM trip_members
+         WHERE trip_id = ? ORDER BY created_at DESC"
+    );
+    $stmt->execute([$tripId]);
+
+    return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+}
+
+/** Localized gallery photo title (title_en/ar or legacy title, then place). */
+function localizedPhotoTitle(array $row): string
+{
+    $title = translateField($row, 'title');
+    if ($title !== '') {
+        return $title;
+    }
+    return translateField($row, 'placeTitle');
+}
+
+/** Localized gallery photo description (description_en/ar or photoDesc_en/ar or legacy). */
+function localizedPhotoDescription(array $row): string
+{
+    $desc = translateField($row, 'description');
+    if ($desc !== '') {
+        return $desc;
+    }
+    return translateField($row, 'photoDesc');
 }
 
 /** Cities for &lt;select&gt; dropdowns [{id, name}, ...]. */
@@ -222,6 +416,158 @@ function normalizePrivateTripRow(array &$row, PDO $pdo): void
     if ($col === 'guideID' && !isset($row['guide_id'])) {
         $row['guide_id'] = $row['guideID'] ?? null;
     }
+}
+
+/**
+ * privatetrip.status after tourist saves create/edit.
+ * Assigning a guide creates a pending tour request for the guide dashboard.
+ */
+function privateTripStatusAfterSave(?int $guideId, ?string $currentStatus = null): string
+{
+    $currentStatus = strtolower(trim((string) ($currentStatus ?? 'draft')));
+
+    if ($currentStatus === 'deleted') {
+        return 'deleted';
+    }
+
+    if (!$guideId) {
+        return 'draft';
+    }
+
+    if (in_array($currentStatus, ['accepted', 'rejected', 'modified', 'pending'], true)) {
+        return $currentStatus;
+    }
+
+    return 'pending';
+}
+
+/** Statuses visible on guide Tour Requests (non-deleted, guide-assigned). */
+function privateTripGuideRequestStatuses(): array
+{
+    return ['pending', 'accepted', 'rejected', 'modified'];
+}
+
+/** Ensure bilingual privatetrip name/description columns exist (idempotent). */
+function ensurePrivateTripBilingualColumns(PDO $pdo): bool
+{
+    static $done = false;
+    if ($done) {
+        return pdo_has_column($pdo, 'privatetrip', 'trip_name_en');
+    }
+    $columns = [
+        'trip_name_en'        => 'VARCHAR(200) NULL',
+        'trip_name_ar'        => 'VARCHAR(200) NULL',
+        'trip_description_en' => 'TEXT NULL',
+        'trip_description_ar' => 'TEXT NULL',
+    ];
+    try {
+        foreach ($columns as $col => $def) {
+            if (!pdo_has_column($pdo, 'privatetrip', $col)) {
+                $pdo->exec("ALTER TABLE privatetrip ADD COLUMN {$col} {$def}");
+            }
+        }
+        $done = true;
+        return true;
+    } catch (Throwable $e) {
+        error_log('[PrivateTrip] ensurePrivateTripBilingualColumns: ' . $e->getMessage());
+        return pdo_has_column($pdo, 'privatetrip', 'trip_name_en');
+    }
+}
+
+/** Localized private-trip name (trip_name_* → Destination_* → Destination). */
+function localizedPrivateTripDestination(array $row): string
+{
+    $name = translateField($row, 'trip_name');
+    if ($name !== '') {
+        return $name;
+    }
+    return translateField($row, 'Destination');
+}
+
+/** Localized private-trip description (trip_description_* → description). */
+function localizedPrivateTripDescription(array $row): string
+{
+    $desc = translateField($row, 'trip_description');
+    if ($desc !== '') {
+        return $desc;
+    }
+    return translateField($row, 'description');
+}
+
+/**
+ * Pack trip name/description for DB: updates current language only; preserves the other language.
+ *
+ * @return array{nameEn:string,nameAr:string,descEn:string,descAr:string,legacyDest:string,legacyDesc:string}
+ */
+function privateTripPackLocalizedSave(string $tripName, string $tripDesc, ?array $existingRow = null): array
+{
+    $lang = currentLang();
+    $nameEn = $existingRow ? trim((string) ($existingRow['trip_name_en'] ?? '')) : '';
+    $nameAr = $existingRow ? trim((string) ($existingRow['trip_name_ar'] ?? '')) : '';
+    $descEn = $existingRow ? trim((string) ($existingRow['trip_description_en'] ?? '')) : '';
+    $descAr = $existingRow ? trim((string) ($existingRow['trip_description_ar'] ?? '')) : '';
+
+    if ($lang === 'ar') {
+        $nameAr = $tripName;
+        $descAr = $tripDesc;
+    } else {
+        $nameEn = $tripName;
+        $descEn = $tripDesc;
+    }
+
+    if ($nameEn === '' && $nameAr === '' && $existingRow && !empty($existingRow['Destination'])) {
+        if ($lang === 'ar') {
+            $nameAr = trim((string) $existingRow['Destination']);
+        } else {
+            $nameEn = trim((string) $existingRow['Destination']);
+        }
+    }
+
+    $legacyDest = $tripName !== '' ? $tripName : ($nameEn !== '' ? $nameEn : $nameAr);
+    $legacyDesc = $tripDesc !== '' ? $tripDesc : ($descEn !== '' ? $descEn : $descAr);
+
+    return [
+        'nameEn'     => $nameEn,
+        'nameAr'     => $nameAr,
+        'descEn'     => $descEn,
+        'descAr'     => $descAr,
+        'legacyDest' => $legacyDest,
+        'legacyDesc' => $legacyDesc,
+    ];
+}
+
+/** UI label for privatetrip trip_type value. */
+function privateTripTypeLabel(string $type): string
+{
+    $key = 'pt_type_' . strtolower(preg_replace('/[^a-z0-9]+/i', '_', trim($type)));
+    $label = t($key);
+    return ($label !== $key) ? $label : $type;
+}
+
+/** UI label for privatetrip status. */
+function privateTripStatusLabel(string $status): string
+{
+    $key = 'pt_status_' . strtolower(preg_replace('/[^a-z0-9]+/i', '_', trim($status)));
+    $label = t($key);
+    return ($label !== $key) ? $label : ucfirst($status);
+}
+
+/** Member invite status label. */
+function privateTripMemberStatusLabel(string $status): string
+{
+    $key = 'pt_member_' . strtolower($status);
+    $label = t($key);
+    return ($label !== $key) ? $label : ucfirst($status);
+}
+
+/** Place row with localized fields for JS modals (keeps EN category key for filters). */
+function privateTripPlaceForJs(array $p): array
+{
+    $p['placeTitle']    = translateField($p, 'placeTitle');
+    $p['placeDesc']     = translateField($p, 'placeDesc');
+    $p['placeLocation'] = translateField($p, 'placeLocation');
+    $p['placeCategory'] = translateField($p, 'placeCategory');
+    return $p;
 }
 
 /** Insert a group trip (bilingual or legacy schema). */

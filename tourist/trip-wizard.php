@@ -150,46 +150,174 @@ $csrf = generateCSRF();
     --wz-transition: all .25s ease
   }
 
-  .wz-hero {
+  .wz-shell {
     background: linear-gradient(135deg, #0d3b1f 0%, #1a5c2e 55%, #2d7a4a 100%);
-    padding: 60px 20px 120px;
-    text-align: center;
     position: relative;
-    overflow: hidden
+    overflow: hidden;
+    padding-bottom: clamp(40px, 6vw, 64px)
   }
 
-  .wz-hero::before {
+  .wz-shell::before {
     content: '';
     position: absolute;
     inset: 0;
     background: url('https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=1400&q=60') center/cover no-repeat;
-    opacity: .15
+    opacity: .15;
+    pointer-events: none
   }
 
-  .wz-hero__content {
+  .wz-hero {
+    background: transparent;
+    padding: 0 20px 8px;
+    text-align: center;
     position: relative;
     z-index: 1
   }
 
+  .wz-hero__content {
+    position: relative;
+    z-index: 1;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: clamp(32px, 4.5vw, 52px) 8px clamp(14px, 2.5vw, 22px)
+  }
+
+  .wz-hero__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, .12);
+    border: 1px solid rgba(255, 255, 255, .22);
+    border-radius: 50px;
+    padding: 6px 18px;
+    color: rgba(255, 255, 255, .9);
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    margin-bottom: 12px
+  }
+
   .wz-hero h1 {
     font-family: var(--font-display, 'Playfair Display', serif);
-    font-size: clamp(2rem, 5vw, 3rem);
+    font-size: clamp(2rem, 5vw, 3.1rem);
     color: #fff;
-    margin: 0 0 10px
+    margin: 0 0 10px;
+    line-height: 1.2;
+    font-weight: 800
   }
 
   .wz-hero p {
-    color: rgba(255, 255, 255, .8);
-    font-size: 1rem;
-    margin: 0
+    color: rgba(255, 255, 255, .88);
+    font-size: clamp(1rem, 2.2vw, 1.12rem);
+    margin: 0 auto;
+    max-width: 540px;
+    line-height: 1.5
+  }
+
+  @media (max-width: 768px) {
+    .wz-hero__content {
+      padding-top: clamp(26px, 6vw, 40px);
+      padding-bottom: 10px
+    }
+
+    .wz-surface {
+      padding: 22px 16px 28px
+    }
+  }
+
+  @media (max-width: 480px) {
+    .wz-hero__badge {
+      margin-bottom: 10px;
+      padding: 5px 14px;
+      font-size: .72rem
+    }
+
+    .wz-hero h1 {
+      margin-bottom: 8px
+    }
+  }
+
+  [dir="rtl"] .wz-hero,
+  [dir="rtl"] .wz-hero__content {
+    text-align: center
   }
 
   .wz-container {
     max-width: 1080px;
-    margin: -80px auto 60px;
+    margin: 0 auto;
     padding: 0 20px;
     position: relative;
-    z-index: 10
+    z-index: 2
+  }
+
+  .wz-surface {
+    background: var(--wz-card);
+    border-radius: var(--wz-radius);
+    box-shadow: var(--wz-shadow);
+    border: 1px solid rgba(255, 255, 255, .35);
+    padding: clamp(24px, 3.5vw, 36px) clamp(20px, 3vw, 32px) clamp(28px, 4vw, 40px);
+    margin-top: clamp(8px, 1.5vw, 16px)
+  }
+
+  #wizardSection.wz-surface {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: clamp(8px, 1.5vw, 12px) 0 0
+  }
+
+  .wz-section-intro {
+    text-align: center;
+    margin-bottom: 24px
+  }
+
+  .wz-section-intro__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #fff;
+    border: 1px solid var(--wz-border);
+    border-radius: 50px;
+    padding: 6px 20px;
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--wz-green-lt);
+    box-shadow: var(--wz-shadow);
+    margin-bottom: 12px
+  }
+
+  .wz-section-intro h2 {
+    font-size: clamp(1.35rem, 3.5vw, 1.7rem);
+    font-weight: 800;
+    color: var(--wz-dark);
+    margin: 0 0 8px
+  }
+
+  .wz-section-intro p {
+    color: var(--wz-muted);
+    font-size: .95rem;
+    margin: 0 auto;
+    max-width: 640px;
+    line-height: 1.55
+  }
+
+  .wz-panel-intro {
+    margin-bottom: 20px
+  }
+
+  .wz-panel-intro h2 {
+    font-size: clamp(1.25rem, 3vw, 1.5rem);
+    font-weight: 800;
+    color: var(--wz-dark);
+    margin: 0 0 6px
+  }
+
+  .wz-panel-intro p {
+    color: var(--wz-muted);
+    margin: 0;
+    font-size: .9rem;
+    line-height: 1.55
   }
 
   .wz-progress {
@@ -516,6 +644,127 @@ $csrf = generateCSRF();
     position: relative
   }
 
+  /* Hotels & restaurants — explore cards */
+  .wz-explore-section__title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--wz-dark);
+    margin: 0 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px
+  }
+
+  .wz-explore-section__title i {
+    color: var(--wz-green-lt);
+    font-size: 1rem
+  }
+
+  .hr-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px
+  }
+
+  .hr-card {
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--wz-border);
+    box-shadow: var(--wz-shadow);
+    transition: var(--wz-transition);
+    display: flex;
+    flex-direction: column
+  }
+
+  .hr-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(26, 92, 46, .12);
+    border-color: rgba(46, 125, 79, .35)
+  }
+
+  .hr-card__img-wrap {
+    position: relative;
+    height: 160px;
+    overflow: hidden;
+    background: #e2e8f0
+  }
+
+  .hr-card__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform .35s ease
+  }
+
+  .hr-card:hover .hr-card__img {
+    transform: scale(1.04)
+  }
+
+  .hr-card__body {
+    padding: 16px 18px 18px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px
+  }
+
+  .hr-card__name {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--wz-dark);
+    line-height: 1.3;
+    margin: 0
+  }
+
+  .hr-card__rating {
+    font-size: .82rem;
+    color: var(--wz-gold);
+    font-weight: 600
+  }
+
+  .hr-card__stars {
+    letter-spacing: 1px
+  }
+
+  .hr-card__meta {
+    font-size: .78rem;
+    color: var(--wz-muted);
+    line-height: 1.45;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px
+  }
+
+  .hr-card__meta i {
+    margin-top: 2px;
+    flex-shrink: 0
+  }
+
+  .hr-card__cuisine {
+    font-size: .8rem;
+    color: #475569
+  }
+
+  .hr-card__price {
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--wz-green-lt);
+    margin-top: auto;
+    padding-top: 4px
+  }
+
+  .hr-grid-empty {
+    grid-column: 1 / -1
+  }
+
+  @media (max-width: 640px) {
+    .hr-grid {
+      grid-template-columns: 1fr
+    }
+  }
+
   /* Activity pill */
   .act-grid {
     display: flex;
@@ -733,7 +982,7 @@ $csrf = generateCSRF();
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 24px;
-    margin-bottom: 40px
+    margin-bottom: 0
   }
 
   .gw-card {
@@ -1212,11 +1461,11 @@ $csrf = generateCSRF();
     color: var(--wz-green-lt)
   }
 </style>
+<div class="wz-shell">
 <!-- Hero -->
 <div class="wz-hero">
   <div class="wz-hero__content">
-    <div
-      style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:50px;padding:5px 18px;color:rgba(255,255,255,.88);font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px">
+    <div class="wz-hero__badge">
       <i class="fas fa-magic"></i> <?php echo t('wz_hero_badge'); ?>
     </div>
     <h1><?php echo t('wz_hero_title'); ?></h1>
@@ -1251,28 +1500,24 @@ $csrf = generateCSRF();
   <!-- ══════════════════════════════════════════════════════ -->
   <!-- GATEWAY SCREEN — shown first, hidden once mode chosen  -->
   <!-- ══════════════════════════════════════════════════════ -->
-  <div id="gatewayScreen">
-    <div style="text-align:center;margin-bottom:32px">
-      <div
-        style="display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--wz-border);border-radius:50px;padding:6px 20px;font-size:.8rem;font-weight:700;color:var(--wz-green-lt);box-shadow:var(--wz-shadow);margin-bottom:16px">
+  <div id="gatewayScreen" class="wz-surface">
+    <div class="wz-section-intro">
+      <div class="wz-section-intro__eyebrow">
         <i class="fas fa-route"></i> <?php echo t('wz_gateway_eyebrow'); ?>
       </div>
-      <h2 style="font-size:1.7rem;font-weight:800;color:var(--wz-dark);margin:0 0 8px"><?php echo t('wz_gateway_title'); ?></h2>
-      <p style="color:var(--wz-muted);font-size:.95rem;margin:0"><?php echo t('wz_gateway_sub'); ?></p>
+      <h2><?php echo t('wz_gateway_title'); ?></h2>
+      <p><?php echo t('wz_gateway_sub'); ?></p>
     </div>
     <div class="wz-gateway">
       <!-- Card 1: By Season -->
       <div class="gw-card" onclick="openMode('season')">
         <div class="gw-icon"><i class="fas fa-cloud-sun"></i></div>
         <div class="gw-title"><?php echo t('wz_mode_season'); ?></div>
-        <div class="gw-desc">Tell us when you're travelling and we'll match you to the perfect cities and experiences
-          for that time of year.</div>
+        <div class="gw-desc"><?php echo t('wz_mode_season_desc'); ?></div>
         <div class="gw-examples">
-          <span class="gw-pill">❄️ Winter</span>
-          <span class="gw-pill">☀️ Summer</span>
-          <span class="gw-pill">🌸 Spring</span>
-          <span class="gw-pill">🍂 Autumn</span>
-          <span class="gw-pill">🎉 Special</span>
+          <?php foreach ($seasons as $s): ?>
+          <span class="gw-pill"><?php echo htmlspecialchars(trim(($s['icon'] ?? '') . ' ' . ($s['name'] ?? ''))); ?></span>
+          <?php endforeach; ?>
         </div>
         <button class="gw-btn"><i class="fas fa-arrow-<?php echo isArabic() ? 'left' : 'right'; ?>"></i> <?php echo t('wz_mode_season_btn'); ?></button>
       </div>
@@ -1280,8 +1525,7 @@ $csrf = generateCSRF();
       <div class="gw-card" onclick="openMode('events')">
         <div class="gw-icon"><i class="fas fa-star"></i></div>
         <div class="gw-title"><?php echo t('wz_mode_events'); ?></div>
-        <div class="gw-desc">Explore Saudi Arabia's biggest festivals and events — from Riyadh Season to Ramadan nights
-          and heritage trails.</div>
+        <div class="gw-desc"><?php echo t('wz_mode_events_desc'); ?></div>
         <div class="gw-examples">
           <span class="gw-pill">🎪 Riyadh Season</span>
           <span class="gw-pill">🌊 Jeddah Season</span>
@@ -1294,15 +1538,14 @@ $csrf = generateCSRF();
       <div class="gw-card" onclick="openMode('search')">
         <div class="gw-icon"><i class="fas fa-search"></i></div>
         <div class="gw-title"><?php echo t('wz_mode_search'); ?></div>
-        <div class="gw-desc">Already have a destination in mind? Search by city, place, or attraction and instantly get
-          everything you need.</div>
+        <div class="gw-desc"><?php echo t('wz_mode_search_desc'); ?></div>
         <div class="gw-examples">
           <span class="gw-pill">🏜️ AlUla</span>
           <span class="gw-pill">🌊 Umluj</span>
           <span class="gw-pill">🏔️ Abha</span>
           <span class="gw-pill">🕌 Jeddah</span>
         </div>
-        <button class="gw-btn"><i class="fas fa-map-marker-alt"></i> Search a Destination</button>
+        <button class="gw-btn"><i class="fas fa-map-marker-alt"></i> <?php echo t('wz_mode_search_btn'); ?></button>
       </div>
     </div>
   </div><!-- /#gatewayScreen -->
@@ -1310,18 +1553,16 @@ $csrf = generateCSRF();
   <!-- ══════════════════════════════════════════════════════ -->
   <!-- EVENTS PANEL                                           -->
   <!-- ══════════════════════════════════════════════════════ -->
-  <div id="eventsPanel">
+  <div id="eventsPanel" class="wz-surface">
     <button class="back-to-gw" onclick="backToGateway()">
-      <i class="fas fa-arrow-left"></i> Back to options
+      <i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('wz_back_gateway'); ?>
     </button>
-    <div style="margin-bottom:24px">
-      <h2 style="font-size:1.5rem;font-weight:800;color:var(--wz-dark);margin:0 0 6px"><i class="fas fa-star"
-          style="color:var(--wz-gold)"></i> Special Events & Festivals</h2>
-      <p style="color:var(--wz-muted);margin:0;font-size:.9rem">Discover Saudi Arabia's most iconic events — click any
-        card to plan your trip around it</p>
+    <div class="wz-panel-intro">
+      <h2><i class="fas fa-star" style="color:var(--wz-gold)"></i> <?php echo t('wz_events_panel_title'); ?></h2>
+      <p><?php echo t('wz_events_panel_sub'); ?></p>
     </div>
     <div class="ev-filters" id="evFilters">
-      <button class="ev-filter active" onclick="filterEvents('all',this)" data-season="all">All Events</button>
+      <button class="ev-filter active" onclick="filterEvents('all',this)" data-season="all"><?php echo t('wz_filter_all_events'); ?></button>
     </div>
     <div id="evGrid">
       <div class="wz-loading">
@@ -1332,19 +1573,17 @@ $csrf = generateCSRF();
 
   <!-- SEARCH PANEL -->
   <!-- ══════════════════════════════════════════════════════ -->
-  <div id="searchPanel">
+  <div id="searchPanel" class="wz-surface">
     <button class="back-to-gw" onclick="backToGateway()">
-      <i class="fas fa-arrow-left"></i> Back to options
+      <i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('wz_back_gateway'); ?>
     </button>
-    <div style="margin-bottom:24px">
-      <h2 style="font-size:1.5rem;font-weight:800;color:var(--wz-dark);margin:0 0 6px"><i class="fas fa-search"
-          style="color:#3b82f6"></i> Search a Destination</h2>
-      <p style="color:var(--wz-muted);margin:0;font-size:.9rem">Type a city, place, or attraction name and get instant
-        results</p>
+    <div class="wz-panel-intro">
+      <h2><i class="fas fa-search" style="color:#3b82f6"></i> <?php echo t('wz_search_panel_title'); ?></h2>
+      <p><?php echo t('wz_search_panel_sub'); ?></p>
     </div>
     <div class="srch-box">
       <i class="fas fa-search srch-icon"></i>
-      <input type="text" class="srch-input" id="srchInput" placeholder="Search any city or place…"
+      <input type="text" class="srch-input" id="srchInput" placeholder="<?php echo htmlspecialchars(t('wz_search_ph')); ?>"
         autocomplete="off" oninput="onSearchInput(this.value)">
       <button class="srch-clear" id="srchClear" onclick="clearSearch()"><i class="fas fa-times"></i></button>
     </div>
@@ -1359,28 +1598,28 @@ $csrf = generateCSRF();
   <!-- ══════════════════════════════════════════════════════ -->
   <!-- WIZARD (hidden until "By Season" is chosen)           -->
   <!-- ══════════════════════════════════════════════════════ -->
-  <div id="wizardSection" style="display:none">
+  <div id="wizardSection" class="wz-surface" style="display:none">
     <button class="back-to-gw" id="wizardBackBtn" onclick="backToGateway()" style="margin-bottom:12px">
-      <i class="fas fa-arrow-left"></i> Back to options
+      <i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('wz_back_gateway'); ?>
     </button>
 
     <!-- Progress bar -->
     <div class="wz-progress" id="wzProgress">
       <div class="wz-step-indicator">
         <div class="wz-step-dot active" id="dot1">1</div>
-        <span class="wz-step-label active" id="lbl1">Season</span>
+        <span class="wz-step-label active" id="lbl1"><?php echo t('wz_step_season'); ?></span>
         <div class="wz-step-line" id="line1"></div>
         <div class="wz-step-dot" id="dot2">2</div>
-        <span class="wz-step-label" id="lbl2">City</span>
+        <span class="wz-step-label" id="lbl2"><?php echo t('wz_step_city'); ?></span>
         <div class="wz-step-line" id="line2"></div>
         <div class="wz-step-dot" id="dot3">3</div>
-        <span class="wz-step-label" id="lbl3">Explore</span>
+        <span class="wz-step-label" id="lbl3"><?php echo t('wz_step_explore'); ?></span>
         <div class="wz-step-line" id="line3"></div>
         <div class="wz-step-dot" id="dot4">4</div>
-        <span class="wz-step-label" id="lbl4">Trips</span>
+        <span class="wz-step-label" id="lbl4"><?php echo t('wz_step_trips'); ?></span>
         <div class="wz-step-line" id="line4"></div>
         <div class="wz-step-dot" id="dot5">5</div>
-        <span class="wz-step-label" id="lbl5">Summary</span>
+        <span class="wz-step-label" id="lbl5"><?php echo t('wz_step_summary'); ?></span>
       </div>
     </div>
 
@@ -1441,9 +1680,9 @@ $csrf = generateCSRF();
         <div class="wz-tabs">
           <button class="wz-tab active" onclick="showTab('places',this)"><i class="fas fa-landmark"></i> Places</button>
           <button class="wz-tab" onclick="showTab('events',this)"><i class="fas fa-calendar-star"></i> Events</button>
-          <button class="wz-tab" onclick="showTab('activities',this)"><i class="fas fa-hiking"></i> Activities</button>
-          <button class="wz-tab" onclick="showTab('hotels',this)"><i class="fas fa-hotel"></i> Hotels</button>
-          <button class="wz-tab" onclick="showTab('restaurants',this)"><i class="fas fa-utensils"></i> Dining</button>
+          <button class="wz-tab" onclick="showTab('activities',this)"><i class="fas fa-hiking"></i> <?php echo t('wz_tab_activities'); ?></button>
+          <button class="wz-tab" onclick="showTab('restaurants',this)"><i class="fas fa-utensils"></i> <?php echo t('wz_tab_dining'); ?></button>
+          <button class="wz-tab" onclick="showTab('hotels',this)"><i class="fas fa-hotel"></i> <?php echo t('wz_tab_hotels'); ?></button>
           <button class="wz-tab" onclick="showTab('airport',this)"><i class="fas fa-plane"></i> Airport</button>
         </div>
         <div id="cityDetailsWrap">
@@ -1504,7 +1743,151 @@ $csrf = generateCSRF();
 
   </div><!-- /#wizardSection -->
 </div><!-- /.wz-container -->
+</div><!-- /.wz-shell -->
+<?php
+$wzI18n = [
+    'loadingCitiesFor' => t('wz_loading_cities_for'),
+    'citySubFor'       => t('wz_city_sub_for'),
+    'loadingCity'      => t('wz_loading_city'),
+    'explorePrefix'    => t('wz_explore_prefix'),
+    'loadingEvents'    => t('wz_loading_events'),
+    'loadingCities'    => t('wz_loading_cities'),
+    'searching'        => t('wz_searching'),
+    'noCities'         => t('wz_no_cities'),
+    'noPlaces'         => t('wz_no_places'),
+    'noEvents'         => t('wz_no_events'),
+    'noActivities'     => t('wz_no_activities'),
+    'noAirport'        => t('wz_no_airport'),
+    'noTrips'          => t('wz_no_trips'),
+    'free'             => t('wz_free_label'),
+    'special'          => t('wz_special_label'),
+    'noneSelected'     => t('wz_none_selected'),
+    'saving'           => t('wz_saving'),
+    'savePlan'         => t('wz_save_plan'),
+    'saveFailed'       => t('wz_save_failed'),
+    'networkError'     => t('wz_network_error'),
+    'loadFailed'       => t('wz_load_failed'),
+    'filterAllEvents'  => t('wz_filter_all_events'),
+    'allDestinations'  => t('wz_all_destinations'),
+    'placesLabel'      => t('wz_places_label'),
+    'eventsLabel'      => t('wz_events_label'),
+    'topPlaces'        => t('wz_top_places'),
+    'placesListed'     => t('wz_places_listed'),
+    'noEventsShort'    => t('wz_no_events_short'),
+    'matchingCities'   => t('wz_matching_cities'),
+    'matchingPlaces'   => t('wz_matching_places'),
+    'planTripTo'       => t('wz_plan_trip_to'),
+    'noResults'        => t('wz_no_results'),
+    'tryOtherCity'     => t('wz_try_other_city'),
+    'bookNow'          => t('wz_book_now'),
+    'browseTrips'      => t('wz_browse_trips'),
+    'tba'              => t('wz_tba'),
+    'stop'             => t('wz_stop'),
+    'noMapCoords'      => t('wz_no_map_coords'),
+    'seasonCity'       => t('wz_season_city'),
+    'selPlaces'        => t('wz_sel_places'),
+    'activities'       => t('wz_activities_heading'),
+    'planSaved'        => t('wz_plan_saved'),
+    'planSavedMsg'     => t('wz_plan_saved_msg'),
+    'viewTrips'        => t('wz_view_trips'),
+    'sectionRestaurants' => t('wz_section_restaurants'),
+    'sectionHotels'      => t('wz_section_hotels'),
+    'noHotels'           => t('wz_no_hotels'),
+    'noRestaurants'      => t('wz_no_restaurants'),
+    'priceFromNight'     => t('wz_price_from_night'),
+    'reviewsCount'       => t('wz_reviews_count'),
+];
+?>
 <script>
+  const WZ_I18N = <?= json_encode($wzI18n, JSON_UNESCAPED_UNICODE) ?>;
+
+  function itemName(o) {
+    if (!o) return '';
+    return String(o.display_name || o.name || o.title || '');
+  }
+
+  const HR_IMG_HOTEL = 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400';
+  const HR_IMG_REST = 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400';
+
+  function resolveHrImage(item, fallback) {
+    const raw = item.image || item.image_url || '';
+    if (!raw) return fallback;
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('//')) return raw;
+    if (raw.startsWith('/')) return WZ.base + raw;
+    return WZ.base + '/' + raw.replace(/^\/+/, '');
+  }
+
+  function renderHotelHrCard(h) {
+    const name = escH(itemName(h));
+    const img = escH(resolveHrImage(h, HR_IMG_HOTEL));
+    const stars = Math.min(5, Math.max(0, parseInt(h.stars, 10) || 0));
+    const starStr = stars ? '★'.repeat(stars) : '';
+    const rating = h.rating != null && h.rating !== '' ? Number(h.rating).toFixed(1) : '—';
+    const reviews = h.reviews ? wzFmt(WZ_I18N.reviewsCount, h.reviews) : '';
+    const addr = escH(h.address || '');
+    const price = h.price_sar ? wzFmt(WZ_I18N.priceFromNight, h.price_sar) : '';
+    return `<div class="hr-card">
+      <div class="hr-card__img-wrap">
+        <img class="hr-card__img" src="${img}" alt="${name}" loading="lazy" onerror="this.src='${HR_IMG_HOTEL}'">
+      </div>
+      <div class="hr-card__body">
+        <h4 class="hr-card__name">${name}</h4>
+        <div class="hr-card__rating"><span class="hr-card__stars">${starStr}</span> ${rating}${reviews ? ` · ${escH(reviews)}` : ''}</div>
+        ${addr ? `<div class="hr-card__meta"><i class="fas fa-map-marker-alt"></i><span>${addr}</span></div>` : ''}
+        ${price ? `<div class="hr-card__price">${escH(price)}</div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function renderRestaurantHrCard(r) {
+    const name = escH(itemName(r));
+    const img = escH(resolveHrImage(r, HR_IMG_REST));
+    const rating = r.rating != null && r.rating !== '' ? Number(r.rating).toFixed(1) : '—';
+    const reviews = r.reviews ? wzFmt(WZ_I18N.reviewsCount, r.reviews) : '';
+    const cuisine = escH(r.cuisine || '');
+    const price = escH(r.price || r.price_range || '');
+    const addr = escH(r.address || '');
+    return `<div class="hr-card">
+      <div class="hr-card__img-wrap">
+        <img class="hr-card__img" src="${img}" alt="${name}" loading="lazy" onerror="this.src='${HR_IMG_REST}'">
+      </div>
+      <div class="hr-card__body">
+        <h4 class="hr-card__name">${name}</h4>
+        <div class="hr-card__rating">★ ${rating}${reviews ? ` · ${escH(reviews)}` : ''}</div>
+        ${cuisine ? `<div class="hr-card__cuisine"><i class="fas fa-utensils"></i> ${cuisine}</div>` : ''}
+        ${price ? `<div class="hr-card__price">${price}</div>` : ''}
+        ${addr ? `<div class="hr-card__meta"><i class="fas fa-map-marker-alt"></i><span>${addr}</span></div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function renderHrSection(type, items) {
+    const isHotel = type === 'hotel';
+    const title = isHotel ? WZ_I18N.sectionHotels : WZ_I18N.sectionRestaurants;
+    const icon = isHotel ? 'fa-hotel' : 'fa-utensils';
+    let inner = '';
+    if (items && items.length) {
+      inner = '<div class="hr-grid">';
+      items.forEach(item => {
+        inner += isHotel ? renderHotelHrCard(item) : renderRestaurantHrCard(item);
+      });
+      inner += '</div>';
+    } else {
+      const emptyMsg = isHotel ? WZ_I18N.noHotels : WZ_I18N.noRestaurants;
+      inner = `<div class="wz-empty hr-grid-empty"><i class="fas ${icon}"></i><p>${escH(emptyMsg)}</p></div>`;
+    }
+    return `<div class="wz-explore-section">
+      <h3 class="wz-explore-section__title"><i class="fas ${icon}"></i> ${escH(title)}</h3>
+      ${inner}
+    </div>`;
+  }
+
+  function wzFmt(template) {
+    const args = Array.prototype.slice.call(arguments, 1);
+    let i = 0;
+    return String(template).replace(/%s/g, () => args[i++] ?? '');
+  }
+
   // ── State ──────────────────────────────────────────────────
   const WZ = {
     step: 1,
@@ -1561,13 +1944,13 @@ $csrf = generateCSRF();
   // ── Step 2: Load cities ────────────────────────────────────
   async function loadCities() {
     const wrap = document.getElementById('cityGridWrap');
-    wrap.innerHTML = '<div class="wz-loading"><div class="wz-spinner"></div>Loading cities for ' + WZ.seasonName + '…</div>';
-    document.getElementById('step2Sub').textContent = 'Cities recommended for ' + WZ.seasonName;
+    wrap.innerHTML = '<div class="wz-loading"><div class="wz-spinner"></div>' + wzFmt(WZ_I18N.loadingCitiesFor, WZ.seasonName) + '</div>';
+    document.getElementById('step2Sub').textContent = wzFmt(WZ_I18N.citySubFor, WZ.seasonName);
     try {
       const res = await fetch(WZ.base + '/api/cities.php?season_id=' + WZ.seasonId);
       const json = await res.json();
       if (json.status !== 'ok' || !json.data.length) {
-        wrap.innerHTML = '<div class="wz-empty"><i class="fas fa-city"></i><p>No cities found for this season.</p></div>';
+        wrap.innerHTML = '<div class="wz-empty"><i class="fas fa-city"></i><p>' + escH(WZ_I18N.noCities) + '</p></div>';
         return;
       }
       let html = '<div class="city-grid">';
@@ -1588,7 +1971,7 @@ $csrf = generateCSRF();
       html += '</div>';
       wrap.innerHTML = html;
     } catch (e) {
-      wrap.innerHTML = '<div class="wz-empty"><i class="fas fa-wifi"></i><p>Failed to load cities. Please try again.</p></div>';
+      wrap.innerHTML = '<div class="wz-empty"><i class="fas fa-wifi"></i><p>' + escH(WZ_I18N.loadFailed) + '</p></div>';
     }
   }
 
@@ -1605,12 +1988,14 @@ $csrf = generateCSRF();
   // ── Step 3: Load city details ──────────────────────────────
   async function loadCityDetails() {
     document.getElementById('step3CityName').innerHTML =
-      '<i class="fas fa-map-marked-alt" style="color:var(--wz-green-lt)"></i> Explore ' + WZ.cityName;
+      '<i class="fas fa-map-marked-alt" style="color:var(--wz-green-lt)"></i> ' + wzFmt(WZ_I18N.explorePrefix, WZ.cityName);
     const wrap = document.getElementById('cityDetailsWrap');
-    wrap.innerHTML = '<div class="wz-loading"><div class="wz-spinner"></div>Loading ' + WZ.cityName + '…</div>';
+    wrap.innerHTML = '<div class="wz-loading"><div class="wz-spinner"></div>' + wzFmt(WZ_I18N.loadingCity, WZ.cityName) + '</div>';
     try {
+      let detUrl = WZ.base + '/api/city_details.php?city_id=' + WZ.cityId;
+      if (WZ.seasonId) detUrl += '&season_id=' + WZ.seasonId;
       const [resDet, resHotels, resRest] = await Promise.all([
-        fetch(WZ.base + '/api/city_details.php?city_id=' + WZ.cityId),
+        fetch(detUrl),
         fetch(WZ.base + '/api/hotels.php?city_id=' + WZ.cityId),
         fetch(WZ.base + '/api/restaurants.php?city_id=' + WZ.cityId)
       ]);
@@ -1639,10 +2024,10 @@ $csrf = generateCSRF();
         const img = p.image_url || ('https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=300&q=60');
         placesHtml += `<div class="pick-card-wrap">
         <div class="pick-card" onclick="togglePlace(${p.id},this)" data-pid="${p.id}">
-          <img class="pick-card__img" src="${img}" alt="${escH(p.name)}" loading="lazy" onerror="this.style.display='none'">
+          <img class="pick-card__img" src="${img}" alt="${escH(itemName(p))}" loading="lazy" onerror="this.style.display='none'">
           <div class="pick-card__body">
-            <div class="pick-card__name">${escH(p.name)}</div>
-            <div class="pick-card__meta">${escH(p.category || '')} · ${escH(p.price || 'Free')}</div>
+            <div class="pick-card__name">${escH(itemName(p))}</div>
+            <div class="pick-card__meta">${escH(p.category || '')} · ${escH(p.price || WZ_I18N.free)}</div>
           </div>
           <div class="pick-card__check"><i class="fas fa-check"></i></div>
         </div>
@@ -1657,7 +2042,7 @@ $csrf = generateCSRF();
       eventsHtml = '<div style="display:flex;flex-direction:column;gap:12px">';
       d.events.forEach(ev => {
         eventsHtml += `<div style="padding:16px 18px;background:#f8fafc;border-radius:14px;border:1px solid var(--wz-border)">
-        <div style="font-weight:700;color:var(--wz-dark)">${escH(ev.name)} <span style="font-size:.72rem;background:var(--wz-green);color:#fff;padding:2px 8px;border-radius:20px;margin-left:6px">${escH(ev.season_icon || '')} ${escH(ev.season || '')}</span></div>
+        <div style="font-weight:700;color:var(--wz-dark)">${escH(itemName(ev))} <span style="font-size:.72rem;background:var(--wz-green);color:#fff;padding:2px 8px;border-radius:20px;margin-left:6px">${escH(ev.season_icon || '')} ${escH(ev.season || '')}</span></div>
         <div style="font-size:.82rem;color:var(--wz-muted);margin-top:4px">${escH(ev.description || '')}</div>
         <div style="font-size:.78rem;color:var(--wz-green-lt);margin-top:6px"><i class="fas fa-calendar"></i> ${escH(ev.start_date || '')} — ${escH(ev.end_date || '')} · ${escH(ev.price || 'Free')}</div>
       </div>`;
@@ -1670,7 +2055,7 @@ $csrf = generateCSRF();
     if (d.activities.length) {
       d.activities.forEach(a => {
         actsHtml += `<div class="act-pill" onclick="toggleAct(${a.id},this)" data-aid="${a.id}">
-        <span>${escH(a.icon || '🎯')}</span> ${escH(a.name)}
+        <span>${escH(a.icon || '🎯')}</span> ${escH(itemName(a))}
       </div>`;
       });
     } else { actsHtml += '<div class="wz-empty" style="width:100%"><i class="fas fa-hiking"></i><p>No activities listed.</p></div>'; }
@@ -1690,49 +2075,16 @@ $csrf = generateCSRF();
       airportHtml = '<div class="wz-empty"><i class="fas fa-plane"></i><p>No direct airport found for this city.</p></div>';
     }
 
-    // Hotels — image field is 'image' (normalised in API)
-    let hotelsHtml = '<div class="city-grid">';
-    if (d.hotels && d.hotels.length) {
-      d.hotels.forEach(h => {
-        const hImg = h.image || h.image_url || 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400';
-        hotelsHtml += `<div class="city-card" style="cursor:default">
-        <img class="city-card__img" src="${escH(hImg)}" alt="${escH(h.name)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1566073771259-6a8506099945?w=400'">
-        <div class="city-card__body">
-          <div class="city-card__name">${escH(h.name)}</div>
-          <div style="font-size:.8rem;color:var(--wz-gold);margin-bottom:4px">${'★'.repeat(+h.stars || 3)} <span style="color:var(--wz-muted)">(${h.reviews || 0} reviews)</span></div>
-          <div style="font-size:.75rem;color:var(--wz-muted);margin-bottom:8px"><i class="fas fa-map-marker-alt"></i> ${escH(h.address || '')}</div>
-          <div style="font-size:.75rem;color:var(--wz-green-lt);font-weight:700">From ${h.price_sar || h.price || '—'} SAR / night</div>
-        </div>
-      </div>`;
-      });
-    } else { hotelsHtml += '<div class="wz-empty" style="grid-column:1/-1"><i class="fas fa-hotel"></i><p>No hotels listed for this city.</p></div>'; }
-    hotelsHtml += '</div>';
-
-    // Restaurants — image field is 'image' (normalised in API)
-    let restHtml = '<div class="city-grid">';
-    if (d.restaurants && d.restaurants.length) {
-      d.restaurants.forEach(r => {
-        const rImg = r.image || r.image_url || 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400';
-        restHtml += `<div class="city-card" style="cursor:default">
-        <img class="city-card__img" src="${escH(rImg)}" alt="${escH(r.name)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400'">
-        <div class="city-card__body">
-          <div class="city-card__name">${escH(r.name)}</div>
-          <div style="font-size:.8rem;color:var(--wz-gold);margin-bottom:4px">★ ${r.rating || '—'} <span style="color:var(--wz-muted)">(${r.reviews || 0})</span></div>
-          <div style="font-size:.75rem;color:var(--wz-muted);margin-bottom:4px"><i class="fas fa-utensils"></i> ${escH(r.cuisine || '')}</div>
-          <div style="font-size:.75rem;font-weight:700;color:var(--wz-dark)">${escH(r.price || r.price_range || '')}</div>
-        </div>
-      </div>`;
-      });
-    } else { restHtml += '<div class="wz-empty" style="grid-column:1/-1"><i class="fas fa-utensils"></i><p>No restaurants listed for this city.</p></div>'; }
-    restHtml += '</div>';
+    const restaurantsHtml = renderHrSection('restaurant', d.restaurants || []);
+    const hotelsHtml = renderHrSection('hotel', d.hotels || []);
 
     const wrap = document.getElementById('cityDetailsWrap');
     wrap.innerHTML = `
     <div class="wz-tab-pane active" id="tabPlaces">${placesHtml}</div>
     <div class="wz-tab-pane" id="tabEvents">${eventsHtml}</div>
     <div class="wz-tab-pane" id="tabActivities">${actsHtml}</div>
+    <div class="wz-tab-pane" id="tabRestaurants">${restaurantsHtml}</div>
     <div class="wz-tab-pane" id="tabHotels">${hotelsHtml}</div>
-    <div class="wz-tab-pane" id="tabRestaurants">${restHtml}</div>
     <div class="wz-tab-pane" id="tabAirport">${airportHtml}</div>
   `;
   }
@@ -1824,7 +2176,7 @@ $csrf = generateCSRF();
       ${airport ? '<div class="summary-chip"><i class="fas fa-plane"></i> ' + escH(airport.name) + '</div>' : ''}
     </div>
     <div class="summary-box"><h4><i class="fas fa-landmark"></i> Selected Places (${places.length})</h4>
-      ${places.length ? places.map(p => '<div class="summary-chip"><i class="fas fa-map-pin" style="color:var(--wz-green)"></i>' + escH(p.name) + '</div>').join('') : '<span style="color:var(--wz-muted);font-size:.85rem">None selected</span>'}
+      ${places.length ? places.map(p => '<div class="summary-chip"><i class="fas fa-map-pin" style="color:var(--wz-green)"></i>' + escH(itemName(p)) + '</div>').join('') : '<span style="color:var(--wz-muted);font-size:.85rem">None selected</span>'}
     </div>
     <div class="summary-box"><h4><i class="fas fa-hiking"></i> Activities</h4>
       ${acts.length ? acts.map(a => '<div class="summary-chip">' + escH(a.icon || '🎯') + ' ' + escH(a.name) + '</div>').join('') : '<span style="color:var(--wz-muted);font-size:.85rem">None selected</span>'}
@@ -1878,7 +2230,7 @@ $csrf = generateCSRF();
 
         L.marker(point, { icon: pinIcon })
           .addTo(map)
-          .bindPopup('<b>' + escH(p.name) + '</b><br>Stop ' + (index + 1));
+          .bindPopup('<b>' + escH(itemName(p)) + '</b><br>Stop ' + (index + 1));
       });
 
       // Draw route line if multiple points
@@ -1954,7 +2306,7 @@ $csrf = generateCSRF();
 
       // Build season filter tabs
       const filtersEl = document.getElementById('evFilters');
-      filtersEl.innerHTML = '<button class="ev-filter active" onclick="filterEvents(\'all\',this)" data-season="all">All Events</button>';
+      filtersEl.innerHTML = '<button class="ev-filter active" onclick="filterEvents(\'all\',this)" data-season="all">' + escH(WZ_I18N.filterAllEvents) + '</button>';
       (json.data.seasons || []).forEach(s => {
         filtersEl.innerHTML += `<button class="ev-filter" onclick="filterEvents('${escH(s.name)}',this)" data-season="${escH(s.name)}">${escH(s.icon)} ${escH(s.name)}</button>`;
       });
@@ -1983,10 +2335,10 @@ $csrf = generateCSRF();
       const img = ev.image_url || 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=600&q=70';
       const dates = ev.start_date ? `${ev.start_date.substring(0, 7)} — ${(ev.end_date || '').substring(0, 7)}` : '';
       html += `<div class="ev-card">
-      <img class="ev-card__img" src="${img}" alt="${escH(ev.name)}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=600&q=60'">
+      <img class="ev-card__img" src="${img}" alt="${escH(itemName(ev))}" loading="lazy" onerror="this.src='https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=600&q=60'">
       <div class="ev-card__body">
         <div class="ev-card__season">${escH(ev.season_icon || '🎉')} ${escH(ev.season || 'Special')}</div>
-        <div class="ev-card__title">${escH(ev.name)}</div>
+        <div class="ev-card__title">${escH(itemName(ev))}</div>
         <div class="ev-card__loc"><i class="fas fa-map-marker-alt"></i> ${escH(ev.city_name || ev.location || '')} · <span style="color:var(--wz-green-lt)">${escH(ev.region || '')}</span></div>
         <div class="ev-card__desc">${escH(ev.description || '')}</div>
         <div class="ev-card__meta">
@@ -2143,7 +2495,7 @@ $csrf = generateCSRF();
         <img class="srch-city-img" src="${escH(img)}" alt="${escH(c.name)}"
              onerror="this.src='https://images.unsplash.com/photo-1578662996442-48f60103fc96?w=300&q=60'">
         <div class="srch-city-info">
-          <h3>${escH(c.name)}</h3>
+          <h3>${escH(itemName(c))}</h3>
           <div class="region-tag"><i class="fas fa-map-marker-alt"></i> ${escH(c.region || '')}</div>
           <div class="badges">
             ${seasonBadges}${airportBadge}
@@ -2161,7 +2513,7 @@ $csrf = generateCSRF();
         data.places.slice(0, 6).forEach(p => {
           html += `<div class="srch-place-chip">
             <i class="fas fa-map-pin" style="color:var(--wz-green);flex-shrink:0"></i>
-            ${escH(p.name)}
+            ${escH(itemName(p))}
             <span style="margin-left:auto;font-size:.72rem;color:var(--wz-muted)">${escH(p.category || '')}</span>
           </div>`;
         });
@@ -2176,7 +2528,7 @@ $csrf = generateCSRF();
         data.events.slice(0, 4).forEach(ev => {
           html += `<div class="srch-place-chip">
             <span>${escH(ev.season_icon || '🎉')}</span>
-            ${escH(ev.name)}
+            ${escH(itemName(ev))}
             <span style="margin-left:auto;font-size:.72rem;color:var(--wz-muted)">${escH(ev.price || 'Free')}</span>
           </div>`;
         });
@@ -2220,7 +2572,7 @@ $csrf = generateCSRF();
         data.places.slice(0, 8).forEach(p => {
           html += `<div class="srch-place-chip">
             <i class="fas fa-map-pin" style="color:var(--wz-green);flex-shrink:0"></i>
-            ${escH(p.name)}
+            ${escH(itemName(p))}
             <span style="margin-left:4px;color:var(--wz-muted);font-size:.72rem">
               · ${escH(p.city_name || '')} · ${escH(p.region || '')}
             </span>

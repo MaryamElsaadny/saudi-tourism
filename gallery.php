@@ -3,7 +3,7 @@ require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/translations.php';
 require_once __DIR__ . '/config/database.php';
 
-$pageTitle = 'Travel Gallery';
+$pageTitle = t('gallery_page_title');
 
 // Load destination categories from DB (same as Destinations system)
 $dbCats = [];
@@ -419,7 +419,7 @@ require_once __DIR__ . '/includes/header.php';
 </style>
 
 <div class="page-banner sg-hero">
-    <h1>✨ Travel Gallery</h1>
+    <h1>✨ <?php echo t('gallery_hero'); ?></h1>
     <p style="color:rgba(255,255,255,.85);font-size:1rem;margin-top:8px;">Discover Saudi Arabia through stunning imagery
     </p>
 </div>
@@ -446,7 +446,7 @@ require_once __DIR__ . '/includes/header.php';
             <div class="sg-filter-row">
                 <span class="sg-filter-label"><i class="fas fa-th"></i> Category</span>
                 <button class="sg-filter-btn active" data-cat="" id="sg-cat-all">
-                    <i class="fas fa-th"></i> All Photos
+                    <i class="fas fa-th"></i> <?php echo t('gallery_all_photos'); ?>
                 </button>
                 <?php foreach ($CATEGORIES as $k => $v): ?>
                     <button class="sg-filter-btn" data-cat="<?php echo $k; ?>">
@@ -459,8 +459,7 @@ require_once __DIR__ . '/includes/header.php';
                 <i class="fas fa-filter" style="margin-right:4px;"></i>
                 <span id="sg-filter-text"></span>
                 <button onclick="clearAllFilters()"
-                    style="margin-left:10px;background:none;border:none;color:var(--primary);font-size:.82rem;font-weight:700;cursor:pointer;text-decoration:underline;">Clear
-                    filters</button>
+                    style="margin-left:10px;background:none;border:none;color:var(--primary);font-size:.82rem;font-weight:700;cursor:pointer;text-decoration:underline;"><?php echo t('gallery_clear_filters'); ?></button>
             </div>
         </div>
 
@@ -469,7 +468,7 @@ require_once __DIR__ . '/includes/header.php';
             <?php if (empty($allPhotos)): ?>
                 <div class="sg-empty">
                     <i class="fas fa-images"></i>
-                    <p>No photos yet. Check back soon!</p>
+                    <p><?php echo t('gallery_empty'); ?></p>
                 </div>
             <?php else: ?>
                 <!-- Grouped by category initial view -->
@@ -485,17 +484,25 @@ require_once __DIR__ . '/includes/header.php';
                         </div>
                         <div style="flex:1;">
                             <div class="sg-section-title"><?php echo $catLabel; ?></div>
-                            <div style="font-size:.78rem;color:#94a3b8;"><?php echo count($byCategory[$catKey]); ?>
-                                photo<?php echo count($byCategory[$catKey]) !== 1 ? 's' : ''; ?></div>
+                            <div style="font-size:.78rem;color:#94a3b8;"><?php
+                                $catPhotoN = count($byCategory[$catKey]);
+                                echo $catPhotoN === 1
+                                    ? sprintf(t('gallery_photo_count_one'), $catPhotoN)
+                                    : sprintf(t('gallery_photo_count'), $catPhotoN);
+                            ?></div>
                         </div>
                         <button class="sg-filter-btn" style="font-size:.78rem;padding:6px 14px;"
                             onclick="setCategoryFilter('<?php echo $catKey; ?>')">
-                            See all <i class="fas fa-arrow-right" style="margin-left:3px;"></i>
+                            <?php echo t('gallery_see_all'); ?> <i class="fas fa-arrow-<?php echo isArabic() ? 'left' : 'right'; ?>" style="margin-<?php echo isArabic() ? 'right' : 'left'; ?>:3px;"></i>
                         </button>
                     </div>
                     <div class="sg-grid" style="margin-bottom:32px;">
                         <?php foreach (array_slice($byCategory[$catKey], 0, 6) as $ph):
-                            $title = $ph['title'] ?? translateField($ph, 'placeTitle') ?? 'Saudi Arabia';
+                            $title = localizedPhotoTitle($ph);
+                            if ($title === '') {
+                                $title = t('gallery_default_title');
+                            }
+                            $photoDesc = localizedPhotoDescription($ph);
                             $pFile = htmlspecialchars($ph['photoFile']);
                             $hasPlace = !empty($ph['linkedPlaceID']);
                             $hasTrip = !empty($ph['gTripID']);
@@ -508,12 +515,12 @@ require_once __DIR__ . '/includes/header.php';
                                 </span>
                                 <div class="sg-overlay">
                                     <div class="sg-card-title"><?php echo htmlspecialchars($title); ?></div>
-                                    <?php if (!empty($ph['photoDesc'])): ?>
-                                        <div class="sg-card-desc"><?php echo htmlspecialchars($ph['photoDesc']); ?></div>
+                                    <?php if ($photoDesc !== ''): ?>
+                                        <div class="sg-card-desc"><?php echo htmlspecialchars($photoDesc); ?></div>
                                     <?php endif; ?>
                                     <?php if ($hasPlace || $hasTrip): ?>
                                         <div class="sg-linked-chips">
-                                            <div class="sg-linked-label">📍 Related to:</div>
+                                            <div class="sg-linked-label">📍 <?php echo t('gallery_related_to'); ?></div>
                                             <?php if ($hasPlace): ?>
                                                 <a href="<?php echo $base; ?>/place-details.php?id=<?php echo (int) $ph['linkedPlaceID']; ?>"
                                                     class="sg-linked-chip" onclick="event.stopPropagation();">
@@ -558,8 +565,8 @@ require_once __DIR__ . '/includes/header.php';
     foreach ($allPhotos as $ph) {
         $photoDataJs[(int) $ph['photoID']] = [
             'photoFile' => $ph['photoFile'],
-            'title'      => $ph['title'] ?? translateField($ph, 'placeTitle') ?? 'Saudi Arabia',
-            'photoDesc'  => $ph['photoDesc'] ?? '',
+            'title'      => ($t = localizedPhotoTitle($ph)) !== '' ? $t : t('gallery_default_title'),
+            'photoDesc'  => localizedPhotoDescription($ph),
             'placeID'    => $ph['linkedPlaceID'] ? (int) $ph['linkedPlaceID'] : null,
             'placeTitle' => translateField($ph, 'placeTitle') ?: null,
             'gTripID'    => $ph['gTripID'] ? (int) $ph['gTripID'] : null,
@@ -602,7 +609,7 @@ require_once __DIR__ . '/includes/header.php';
         if (hasLinks) {
             var lbl = document.createElement('div');
             lbl.style.cssText = 'width:100%;text-align:center;font-size:.7rem;color:rgba(255,255,255,.55);margin-bottom:-4px;';
-            lbl.textContent = 'This photo is related to:';
+            lbl.textContent = GALLERY_I18N.lightboxRelated;
             linksEl.insertBefore(lbl, linksEl.firstChild);
         }
         document.getElementById('sg-lightbox').classList.add('open');
@@ -613,6 +620,25 @@ require_once __DIR__ . '/includes/header.php';
         document.body.style.overflow = '';
     }
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLightbox(); });
+
+    var GALLERY_I18N = <?php echo json_encode([
+        'noMatch' => t('gallery_no_match'),
+        'noCity' => t('gallery_no_city'),
+        'noCategory' => t('gallery_no_category'),
+        'clearFilters' => t('gallery_clear_filters'),
+        'relatedTo' => t('gallery_related_to'),
+        'seeAll' => t('gallery_see_all'),
+        'lightboxRelated' => t('gallery_lightbox_related'),
+        'defaultTitle' => t('gallery_default_title'),
+        'photoCountOne' => t('gallery_photo_count_one'),
+        'photoCount' => t('gallery_photo_count'),
+        'rtl' => isArabic(),
+    ], JSON_UNESCAPED_UNICODE); ?>;
+
+    function formatPhotoCount(n) {
+        var tpl = n === 1 ? GALLERY_I18N.photoCountOne : GALLERY_I18N.photoCount;
+        return tpl.replace('%d', String(n));
+    }
 
     // ── Filter State ──
     var activeCity = '';
@@ -704,10 +730,10 @@ require_once __DIR__ . '/includes/header.php';
 
         if (!photos.length) {
             var msg = (activeCity && !activeCat)
-                ? 'No photos available for <strong>' + activeCity + '</strong>.'
+                ? GALLERY_I18N.noCity
                 : (activeCat && !activeCity)
-                    ? 'No photos in the <strong>' + (catLabels[activeCat] || activeCat) + '</strong> category.'
-                    : 'No photos match the selected filters.';
+                    ? GALLERY_I18N.noCategory
+                    : GALLERY_I18N.noMatch;
             area.innerHTML = '<div class="sg-empty"><i class="fas fa-images"></i><p>' + msg + '</p></div>';
             return;
         }
@@ -734,9 +760,9 @@ require_once __DIR__ . '/includes/header.php';
                     '<div class="sg-section-icon" style="background:' + color + ';">' +
                     '<i class="fas ' + icon + '"></i></div>' +
                     '<div style="flex:1;"><div class="sg-section-title">' + label + '</div>' +
-                    '<div style="font-size:.78rem;color:#94a3b8;">' + list.length + ' photo' + (list.length !== 1 ? 's' : '') + '</div></div>' +
+                    '<div style="font-size:.78rem;color:#94a3b8;">' + formatPhotoCount(list.length) + '</div></div>' +
                     '<button class="sg-filter-btn" style="font-size:.78rem;padding:6px 14px;" onclick="setCategoryFilter(\'' + catKey + '\')">' +
-                    'See all <i class="fas fa-arrow-right" style="margin-left:3px;"></i></button></div>';
+                    GALLERY_I18N.seeAll + ' <i class="fas fa-arrow-' + (GALLERY_I18N.rtl ? 'left' : 'right') + '" style="margin-' + (GALLERY_I18N.rtl ? 'right' : 'left') + ':3px;"></i></button></div>';
                 html += '<div class="sg-grid" style="margin-bottom:32px;">';
                 list.slice(0, 6).forEach(function (ph) { html += buildCard(ph, color, icon, label); });
                 html += '</div>';
@@ -749,7 +775,7 @@ require_once __DIR__ . '/includes/header.php';
                 '<div class="sg-section-icon" style="background:' + color + ';">' +
                 '<i class="fas ' + icon + '"></i></div>' +
                 '<div><div class="sg-section-title">' + label + '</div>' +
-                '<div style="font-size:.78rem;color:#94a3b8;">' + count + ' photo' + (count !== 1 ? 's' : '') + '</div></div></div>';
+                '<div style="font-size:.78rem;color:#94a3b8;">' + formatPhotoCount(count) + '</div></div></div>';
             html += '<div class="sg-grid">';
             photos.forEach(function (ph) { html += buildCard(ph, color, icon, label); });
             html += '</div>';
@@ -759,7 +785,7 @@ require_once __DIR__ . '/includes/header.php';
     }
 
     function buildCard(ph, color, icon, label) {
-        var title = ph.title || 'Saudi Arabia';
+        var title = ph.title || GALLERY_I18N.defaultTitle;
         var file = ph.photoFile || '';
         var photoId = ph.photoID || 0;
         var desc = ph.photoDesc || '';
@@ -769,7 +795,7 @@ require_once __DIR__ . '/includes/header.php';
 
         var linksHtml = '';
         if (hasLinks) {
-            linksHtml += '<div class="sg-linked-chips"><div class="sg-linked-label">📍 Related to:</div>';
+            linksHtml += '<div class="sg-linked-chips"><div class="sg-linked-label">📍 ' + escHtml(GALLERY_I18N.relatedTo) + '</div>';
             if (ph.placeID && ph.placeTitle) {
                 linksHtml += '<a href="' + BASE + '/place-details.php?id=' + ph.placeID +
                     '" class="sg-linked-chip" onclick="event.stopPropagation();">' +

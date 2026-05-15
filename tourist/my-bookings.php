@@ -18,17 +18,18 @@ $touristID = getUserId();
 if (isset($_GET['cancel']) && is_numeric($_GET['cancel'])) {
     $cancelID = intval($_GET['cancel']);
     // Only allow cancel if booking belongs to this tourist and is still 'pending'
+    $cancelSet = bookingCancelledSqlSet($pdo);
     $stmt = $pdo->prepare("
         UPDATE bookings b
         JOIN trips t ON t.id = b.trip_id
-        SET b.{$bookingStatusCol} = 'cancelled'
+        SET {$cancelSet}
         WHERE b.id = ? AND b.tourist_id = ? AND b.{$bookingStatusCol} = 'pending' AND t.start_date > CURDATE()
     ");
     $stmt->execute([$cancelID, $touristID]);
     if ($stmt->rowCount() > 0) {
-        setFlash('success', 'Booking cancelled successfully.');
+        setFlash('success', t('tourist_bookings_cancel_ok'));
     } else {
-        setFlash('error', 'Unable to cancel this booking. It may already be confirmed, cancelled, or the trip has started.');
+        setFlash('error', t('tourist_bookings_cancel_fail'));
     }
     redirect(baseUrl() . '/tourist/my-bookings.php');
 }
@@ -379,10 +380,10 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="bookings-hero">
     <div class="bookings-hero__content">
         <div class="bookings-hero__eyebrow">
-            <i class="fas fa-ticket-alt"></i> Tourist Dashboard
+            <i class="fas fa-ticket-alt"></i> <?php echo t('tourist_bookings_eyebrow'); ?>
         </div>
-        <h1 class="bookings-hero__title">My Bookings</h1>
-        <p class="bookings-hero__subtitle">Track and manage all your trip reservations</p>
+        <h1 class="bookings-hero__title"><?php echo t('tourist_bookings_title'); ?></h1>
+        <p class="bookings-hero__subtitle"><?php echo t('tourist_bookings_sub'); ?></p>
     </div>
 </div>
 
@@ -393,7 +394,7 @@ require_once __DIR__ . '/../includes/header.php';
         <!-- Back button -->
         <div class="mb-30">
             <a href="<?php echo $base; ?>/tourist/index.php" class="btn btn-outline btn-sm">
-                <i class="fas fa-arrow-left"></i> Dashboard
+                <i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('dash_back'); ?>
             </a>
         </div>
 
@@ -403,18 +404,19 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bookings-toolbar">
             <div class="filter-tabs">
                 <a href="?filter=all" class="filter-tab <?php echo $filter === 'all' ? 'active' : ''; ?>">
-                    <i class="fas fa-list"></i> All
+                    <i class="fas fa-list"></i> <?php echo t('tourist_bookings_filter_all'); ?>
                 </a>
                 <a href="?filter=upcoming" class="filter-tab <?php echo $filter === 'upcoming' ? 'active' : ''; ?>">
-                    <i class="fas fa-calendar-check"></i> Upcoming
+                    <i class="fas fa-calendar-check"></i> <?php echo t('tourist_bookings_filter_upcoming'); ?>
                 </a>
                 <a href="?filter=past" class="filter-tab <?php echo $filter === 'past' ? 'active' : ''; ?>">
-                    <i class="fas fa-history"></i> Past
+                    <i class="fas fa-history"></i> <?php echo t('tourist_bookings_filter_past'); ?>
                 </a>
             </div>
             <p class="bookings-count">
-                <strong><?php echo count($bookings); ?></strong>
-                booking<?php echo count($bookings) !== 1 ? 's' : ''; ?> found
+                <?php echo count($bookings) === 1
+                    ? sprintf(t('tourist_bookings_count'), count($bookings))
+                    : sprintf(t('tourist_bookings_count_plural'), count($bookings)); ?>
             </p>
         </div>
 
@@ -422,10 +424,10 @@ require_once __DIR__ . '/../includes/header.php';
         <?php if (empty($bookings)): ?>
             <div class="bookings-empty">
                 <i class="fas fa-ticket-alt"></i>
-                <h3>No bookings yet</h3>
-                <p>You haven't booked any trips yet. Explore available trips and start your adventure!</p>
+                <h3><?php echo t('tourist_bookings_empty_title'); ?></h3>
+                <p><?php echo t('tourist_bookings_empty_sub'); ?></p>
                 <a href="<?php echo $base; ?>/trips.php" class="btn btn-primary">
-                    <i class="fas fa-compass"></i> Explore Trips
+                    <i class="fas fa-compass"></i> <?php echo t('tourist_bookings_explore'); ?>
                 </a>
             </div>
 
@@ -444,7 +446,8 @@ require_once __DIR__ . '/../includes/header.php';
                 $imageUrl = !empty($b['image']) && file_exists($tripImgDir)
                     ? $base . '/uploads/trips/' . htmlspecialchars($b['image'])
                     : null;
-                $catIcon = $catIcons[$b['category']] ?? 'fa-route';
+                $catLabel = translateField($b, 'category');
+                $catIcon = tripCategoryIcon($b);
                 $today = date('Y-m-d');
                 $isUpcoming = $b['start_date'] > $today;
                 $canCancel = ($b['booking_status'] === 'pending') && $isUpcoming;
@@ -459,12 +462,14 @@ require_once __DIR__ . '/../includes/header.php';
                     'cancelled' => 'fa-times-circle',
                     default => 'fa-clock',
                 };
-                $statusLabel = ucfirst($b['booking_status']);
+                $statusLabel = guideBookingStatusLabel($b['booking_status']);
+                $tripTitle = translateField($b, 'title');
+                $tripLocation = translateField($b, 'location');
                 ?>
                 <div class="booking-card">
                     <!-- Trip image -->
                     <?php if ($imageUrl): ?>
-                        <img src="<?php echo $imageUrl; ?>" alt="<?php echo htmlspecialchars($b['title']); ?>"
+                        <img src="<?php echo $imageUrl; ?>" alt="<?php echo htmlspecialchars($tripTitle); ?>"
                             class="booking-card__img">
                     <?php else: ?>
                         <div class="booking-card__img-placeholder">
@@ -476,7 +481,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <div class="booking-card__body">
                         <div class="booking-card__header">
                             <h3 class="booking-card__title">
-                                <?php echo htmlspecialchars($b['title']); ?>
+                                <?php echo htmlspecialchars($tripTitle); ?>
                             </h3>
                             <span class="booking-status <?php echo $statusBadgeClass; ?>">
                                 <i class="fas <?php echo $statusIcon; ?>"></i>
@@ -487,7 +492,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="booking-card__meta">
                             <span class="booking-card__meta-item">
                                 <i class="fas fa-map-marker-alt"></i>
-                                <?php echo htmlspecialchars($b['location']); ?>
+                                <?php echo htmlspecialchars($tripLocation); ?>
                             </span>
                             <span class="booking-card__meta-item">
                                 <i class="fas fa-calendar-alt"></i>
@@ -498,21 +503,25 @@ require_once __DIR__ . '/../includes/header.php';
                             <?php if (!empty($b['guide_name'])): ?>
                                 <span class="booking-card__meta-item">
                                     <i class="fas fa-user-tie"></i>
-                                    Guide: <?php echo htmlspecialchars($b['guide_name']); ?>
+                                    <?php echo t('tourist_bookings_guide'); ?>: <?php echo htmlspecialchars($b['guide_name']); ?>
                                 </span>
                             <?php endif; ?>
                             <span class="booking-card__meta-item">
                                 <i class="fas fa-users"></i>
-                                <?php echo (int) $b['seats']; ?> seat<?php echo $b['seats'] !== 1 ? 's' : ''; ?> booked
+                                <?php echo (int) $b['seats'] === 1
+                                    ? sprintf(t('tourist_bookings_seats'), (int) $b['seats'])
+                                    : sprintf(t('tourist_bookings_seats_plural'), (int) $b['seats']); ?>
                             </span>
                             <span class="booking-card__meta-item">
                                 <i class="fas fa-chair"></i>
                                 <?php $remaining = max(0, $b['max_participants'] - $b['current_participants']); ?>
-                                <?php echo $remaining; ?> seat<?php echo $remaining !== 1 ? 's' : ''; ?> remaining in trip
+                                <?php echo $remaining === 1
+                                    ? sprintf(t('tourist_bookings_remaining'), $remaining)
+                                    : sprintf(t('tourist_bookings_remaining_plural'), $remaining); ?>
                             </span>
                             <span class="booking-card__meta-item">
                                 <i class="fas fa-tag"></i>
-                                <?php echo number_format($b['price'], 2); ?> SAR per person
+                                <?php echo sprintf(t('tourist_bookings_price_per'), number_format($b['price'], 2)); ?>
                             </span>
                         </div>
 
@@ -520,19 +529,19 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="booking-card__actions">
                             <a href="<?php echo $base; ?>/trip-details.php?id=<?php echo (int) $b['trip_id']; ?>"
                                 class="btn btn-outline btn-sm">
-                                <i class="fas fa-eye"></i> View Trip
+                                <i class="fas fa-eye"></i> <?php echo t('tourist_bookings_view_trip'); ?>
                             </a>
 
                             <?php if ($canCancel): ?>
                                 <a href="?cancel=<?php echo (int) $b['booking_id']; ?>" class="btn btn-danger btn-sm"
-                                    onclick="return confirm('Are you sure you want to cancel this booking?');">
-                                    <i class="fas fa-times"></i> Cancel Booking
+                                    onclick="return confirm(<?php echo json_encode(t('tourist_bookings_cancel_confirm')); ?>);">
+                                    <i class="fas fa-times"></i> <?php echo t('tourist_bookings_cancel'); ?>
                                 </a>
                             <?php endif; ?>
 
                             <span class="booking-card__booked-date">
                                 <i class="fas fa-calendar-plus"></i>
-                                Booked on <?php echo date('d M Y', strtotime($b['booking_date'])); ?>
+                                <?php echo sprintf(t('tourist_bookings_booked_on'), formatDate($b['booking_date'])); ?>
                             </span>
                         </div>
                     </div>
