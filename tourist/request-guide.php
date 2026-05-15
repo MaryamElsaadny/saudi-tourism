@@ -31,7 +31,7 @@ $pendingGuides = array_column($pending->fetchAll(), 'guideID');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="page-banner" style="background-image: url('https://images.unsplash.com/photo-1578895101408-1a36b834405b?w=1200');">
+<div class="page-banner" style="background-image: url('<?php echo photoUrl("شات السياح.jpeg"); ?>');">
     <h1>Request Tour Guide</h1>
 </div>
 

@@ -7,8 +7,8 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('tourist');
 
-$pageTitle  = 'My Bookings';
-$touristID  = getUserId();
+$pageTitle = 'My Bookings';
+$touristID = getUserId();
 
 // --------------------------------------------------
 // Action: Cancel a pending booking
@@ -85,233 +85,285 @@ require_once __DIR__ . '/../includes/header.php';
 
 <!-- ==================== Scoped Styles ==================== -->
 <style>
-/* ---------- Page Banner ---------- */
-.bookings-hero {
-    background: linear-gradient(135deg, #0d3b1f 0%, #1a5c2e 55%, #2d7a4a 100%);
-    padding: 64px 20px 48px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-}
-.bookings-hero::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: url('https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1400&q=60') center/cover no-repeat;
-    opacity: 0.14;
-}
-.bookings-hero__content { position: relative; z-index: 1; }
-.bookings-hero__eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    background: rgba(255,255,255,0.12);
-    border: 1px solid rgba(255,255,255,0.22);
-    border-radius: 50px;
-    padding: 6px 18px;
-    color: rgba(255,255,255,0.9);
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    margin-bottom: 16px;
-    backdrop-filter: blur(6px);
-}
-.bookings-hero__title {
-    font-family: var(--font-display);
-    font-size: clamp(2rem, 5vw, 3rem);
-    color: #fff;
-    margin-bottom: 10px;
-}
-.bookings-hero__subtitle {
-    color: rgba(255,255,255,0.75);
-    font-size: 1rem;
-    margin: 0 auto;
-}
+    /* ---------- Page Banner ---------- */
+    .bookings-hero {
+        background: linear-gradient(135deg, #0d3b1f 0%, #1a5c2e 55%, #2d7a4a 100%);
+        padding: 64px 20px 48px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
 
-/* ---------- Toolbar ---------- */
-.bookings-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 14px;
-    margin-bottom: 30px;
-}
-.filter-tabs {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.filter-tab {
-    padding: 8px 20px;
-    border-radius: 50px;
-    border: 1.5px solid #dde8d8;
-    background: #fff;
-    color: var(--text-light);
-    font-family: var(--font-main);
-    font-size: 0.85rem;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-    transition: all 0.2s ease;
-}
-.filter-tab:hover {
-    border-color: var(--primary);
-    color: var(--primary);
-}
-.filter-tab.active {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: #fff;
-}
-.bookings-count {
-    font-size: 0.88rem;
-    color: var(--text-light);
-}
-.bookings-count strong { color: var(--text-dark); }
+    .bookings-hero::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: url('<?php echo photoUrl("بوكينج السايح.jpeg"); ?>') center/cover no-repeat;
+        opacity: 0.55;
+    }
 
-/* ---------- Booking Card ---------- */
-.booking-card {
-    background: #fff;
-    border-radius: 18px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.07);
-    display: flex;
-    gap: 0;
-    overflow: hidden;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-    margin-bottom: 22px;
-}
-.booking-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 40px rgba(0,0,0,0.12);
-}
+    .bookings-hero__content {
+        position: relative;
+        z-index: 1;
+    }
 
-/* Image */
-.booking-card__img {
-    width: 220px;
-    min-height: 180px;
-    flex-shrink: 0;
-    object-fit: cover;
-    display: block;
-}
-.booking-card__img-placeholder {
-    width: 220px;
-    min-height: 180px;
-    flex-shrink: 0;
-    background: var(--bg-light);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 3rem;
-    color: var(--text-light);
-}
+    .bookings-hero__eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 50px;
+        padding: 6px 18px;
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.8rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 16px;
+        backdrop-filter: blur(6px);
+    }
 
-/* Body */
-.booking-card__body {
-    flex: 1;
-    padding: 22px 24px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-.booking-card__header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-.booking-card__title {
-    font-family: var(--font-display);
-    font-size: 1.2rem;
-    color: var(--primary-dark);
-    line-height: 1.3;
-    margin: 0;
-}
-.booking-card__meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 14px;
-}
-.booking-card__meta-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.84rem;
-    color: var(--text-light);
-}
-.booking-card__meta-item i {
-    color: var(--primary);
-    font-size: 0.8rem;
-    width: 14px;
-}
+    .bookings-hero__title {
+        font-family: var(--font-display);
+        font-size: clamp(2rem, 5vw, 3rem);
+        color: #fff;
+        margin-bottom: 10px;
+    }
 
-/* Status badge */
-.booking-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 5px 14px;
-    border-radius: 50px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-}
-.booking-status--pending   { background: #fef3c7; color: #92400e; }
-.booking-status--confirmed { background: #d1fae5; color: #065f46; }
-.booking-status--cancelled { background: #f3f4f6; color: #6b7280; }
+    .bookings-hero__subtitle {
+        color: rgba(255, 255, 255, 0.75);
+        font-size: 1rem;
+        margin: 0 auto;
+    }
 
-/* Actions */
-.booking-card__actions {
-    margin-top: auto;
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    align-items: center;
-    padding-top: 10px;
-    border-top: 1px solid #f0f0f0;
-}
-.booking-card__booked-date {
-    font-size: 0.78rem;
-    color: var(--text-light);
-    margin-left: auto;
-}
+    /* ---------- Toolbar ---------- */
+    .bookings-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 14px;
+        margin-bottom: 30px;
+    }
 
-/* Empty state */
-.bookings-empty {
-    text-align: center;
-    padding: 80px 20px;
-    color: var(--text-light);
-}
-.bookings-empty i {
-    font-size: 4rem;
-    opacity: 0.25;
-    display: block;
-    margin-bottom: 20px;
-    color: var(--primary);
-}
-.bookings-empty h3 {
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    color: var(--text-dark);
-    margin-bottom: 10px;
-}
-.bookings-empty p {
-    font-size: 0.95rem;
-    margin-bottom: 24px;
-}
+    .filter-tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
 
-/* Responsive */
-@media (max-width: 700px) {
-    .booking-card { flex-direction: column; }
-    .booking-card__img,
-    .booking-card__img-placeholder { width: 100%; min-height: 160px; }
-    .booking-card__header { flex-direction: column; }
-    .bookings-toolbar { flex-direction: column; align-items: flex-start; }
-}
+    .filter-tab {
+        padding: 8px 20px;
+        border-radius: 50px;
+        border: 1.5px solid #dde8d8;
+        background: #fff;
+        color: var(--text-light);
+        font-family: var(--font-main);
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+
+    .filter-tab:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+
+    .filter-tab.active {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #fff;
+    }
+
+    .bookings-count {
+        font-size: 0.88rem;
+        color: var(--text-light);
+    }
+
+    .bookings-count strong {
+        color: var(--text-dark);
+    }
+
+    /* ---------- Booking Card ---------- */
+    .booking-card {
+        background: #fff;
+        border-radius: 18px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.07);
+        display: flex;
+        gap: 0;
+        overflow: hidden;
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+        margin-bottom: 22px;
+    }
+
+    .booking-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Image */
+    .booking-card__img {
+        width: 220px;
+        min-height: 180px;
+        flex-shrink: 0;
+        object-fit: cover;
+        display: block;
+    }
+
+    .booking-card__img-placeholder {
+        width: 220px;
+        min-height: 180px;
+        flex-shrink: 0;
+        background: var(--bg-light);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 3rem;
+        color: var(--text-light);
+    }
+
+    /* Body */
+    .booking-card__body {
+        flex: 1;
+        padding: 22px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .booking-card__header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+    }
+
+    .booking-card__title {
+        font-family: var(--font-display);
+        font-size: 1.2rem;
+        color: var(--primary-dark);
+        line-height: 1.3;
+        margin: 0;
+    }
+
+    .booking-card__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+    }
+
+    .booking-card__meta-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.84rem;
+        color: var(--text-light);
+    }
+
+    .booking-card__meta-item i {
+        color: var(--primary);
+        font-size: 0.8rem;
+        width: 14px;
+    }
+
+    /* Status badge */
+    .booking-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 14px;
+        border-radius: 50px;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+    }
+
+    .booking-status--pending {
+        background: #fef3c7;
+        color: #92400e;
+    }
+
+    .booking-status--confirmed {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    .booking-status--cancelled {
+        background: #f3f4f6;
+        color: #6b7280;
+    }
+
+    /* Actions */
+    .booking-card__actions {
+        margin-top: auto;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        padding-top: 10px;
+        border-top: 1px solid #f0f0f0;
+    }
+
+    .booking-card__booked-date {
+        font-size: 0.78rem;
+        color: var(--text-light);
+        margin-left: auto;
+    }
+
+    /* Empty state */
+    .bookings-empty {
+        text-align: center;
+        padding: 80px 20px;
+        color: var(--text-light);
+    }
+
+    .bookings-empty i {
+        font-size: 4rem;
+        opacity: 0.25;
+        display: block;
+        margin-bottom: 20px;
+        color: var(--primary);
+    }
+
+    .bookings-empty h3 {
+        font-family: var(--font-display);
+        font-size: 1.5rem;
+        color: var(--text-dark);
+        margin-bottom: 10px;
+    }
+
+    .bookings-empty p {
+        font-size: 0.95rem;
+        margin-bottom: 24px;
+    }
+
+    /* Responsive */
+    @media (max-width: 700px) {
+        .booking-card {
+            flex-direction: column;
+        }
+
+        .booking-card__img,
+        .booking-card__img-placeholder {
+            width: 100%;
+            min-height: 160px;
+        }
+
+        .booking-card__header {
+            flex-direction: column;
+        }
+
+        .bookings-toolbar {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+    }
 </style>
 
 <!-- ==================== Hero ==================== -->
@@ -341,13 +393,13 @@ require_once __DIR__ . '/../includes/header.php';
         <!-- Toolbar: filters + count -->
         <div class="bookings-toolbar">
             <div class="filter-tabs">
-                <a href="?filter=all"      class="filter-tab <?php echo $filter === 'all'      ? 'active' : ''; ?>">
+                <a href="?filter=all" class="filter-tab <?php echo $filter === 'all' ? 'active' : ''; ?>">
                     <i class="fas fa-list"></i> All
                 </a>
                 <a href="?filter=upcoming" class="filter-tab <?php echo $filter === 'upcoming' ? 'active' : ''; ?>">
                     <i class="fas fa-calendar-check"></i> Upcoming
                 </a>
-                <a href="?filter=past"     class="filter-tab <?php echo $filter === 'past'     ? 'active' : ''; ?>">
+                <a href="?filter=past" class="filter-tab <?php echo $filter === 'past' ? 'active' : ''; ?>">
                     <i class="fas fa-history"></i> Past
                 </a>
             </div>
@@ -359,125 +411,124 @@ require_once __DIR__ . '/../includes/header.php';
 
         <!-- Booking cards -->
         <?php if (empty($bookings)): ?>
-        <div class="bookings-empty">
-            <i class="fas fa-ticket-alt"></i>
-            <h3>No bookings yet</h3>
-            <p>You haven't booked any trips yet. Explore available trips and start your adventure!</p>
-            <a href="<?php echo $base; ?>/trips.php" class="btn btn-primary">
-                <i class="fas fa-compass"></i> Explore Trips
-            </a>
-        </div>
+            <div class="bookings-empty">
+                <i class="fas fa-ticket-alt"></i>
+                <h3>No bookings yet</h3>
+                <p>You haven't booked any trips yet. Explore available trips and start your adventure!</p>
+                <a href="<?php echo $base; ?>/trips.php" class="btn btn-primary">
+                    <i class="fas fa-compass"></i> Explore Trips
+                </a>
+            </div>
 
         <?php else: ?>
-        <?php
-        $catIcons = [
-            'Cultural'      => 'fa-landmark',
-            'Adventure'     => 'fa-mountain',
-            'Historical'    => 'fa-chess-rook',
-            'Nature'        => 'fa-tree',
-            'Desert'        => 'fa-sun',
-            'Entertainment' => 'fa-star',
-        ];
-        foreach ($bookings as $b):
-            $tripImgDir = __DIR__ . '/../uploads/trips/' . $b['image'];
-            $imageUrl   = !empty($b['image']) && file_exists($tripImgDir)
-                            ? $base . '/uploads/trips/' . htmlspecialchars($b['image'])
-                            : null;
-            $catIcon     = $catIcons[$b['category']] ?? 'fa-route';
-            $today       = date('Y-m-d');
-            $isUpcoming  = $b['start_date'] > $today;
-            $canCancel   = ($b['booking_status'] === 'pending') && $isUpcoming;
+            <?php
+            $catIcons = [
+                'Cultural' => 'fa-landmark',
+                'Adventure' => 'fa-mountain',
+                'Historical' => 'fa-chess-rook',
+                'Nature' => 'fa-tree',
+                'Desert' => 'fa-sun',
+                'Entertainment' => 'fa-star',
+            ];
+            foreach ($bookings as $b):
+                $tripImgDir = __DIR__ . '/../uploads/trips/' . $b['image'];
+                $imageUrl = !empty($b['image']) && file_exists($tripImgDir)
+                    ? $base . '/uploads/trips/' . htmlspecialchars($b['image'])
+                    : null;
+                $catIcon = $catIcons[$b['category']] ?? 'fa-route';
+                $today = date('Y-m-d');
+                $isUpcoming = $b['start_date'] > $today;
+                $canCancel = ($b['booking_status'] === 'pending') && $isUpcoming;
 
-            $statusBadgeClass = match($b['booking_status']) {
-                'confirmed' => 'booking-status--confirmed',
-                'cancelled' => 'booking-status--cancelled',
-                default     => 'booking-status--pending',
-            };
-            $statusIcon = match($b['booking_status']) {
-                'confirmed' => 'fa-check-circle',
-                'cancelled' => 'fa-times-circle',
-                default     => 'fa-clock',
-            };
-            $statusLabel = ucfirst($b['booking_status']);
-        ?>
-        <div class="booking-card">
-            <!-- Trip image -->
-            <?php if ($imageUrl): ?>
-                <img src="<?php echo $imageUrl; ?>"
-                     alt="<?php echo htmlspecialchars($b['title']); ?>"
-                     class="booking-card__img">
-            <?php else: ?>
-                <div class="booking-card__img-placeholder">
-                    <i class="fas <?php echo $catIcon; ?>"></i>
-                </div>
-            <?php endif; ?>
-
-            <!-- Body -->
-            <div class="booking-card__body">
-                <div class="booking-card__header">
-                    <h3 class="booking-card__title">
-                        <?php echo htmlspecialchars($b['title']); ?>
-                    </h3>
-                    <span class="booking-status <?php echo $statusBadgeClass; ?>">
-                        <i class="fas <?php echo $statusIcon; ?>"></i>
-                        <?php echo $statusLabel; ?>
-                    </span>
-                </div>
-
-                <div class="booking-card__meta">
-                    <span class="booking-card__meta-item">
-                        <i class="fas fa-map-marker-alt"></i>
-                        <?php echo htmlspecialchars($b['location']); ?>
-                    </span>
-                    <span class="booking-card__meta-item">
-                        <i class="fas fa-calendar-alt"></i>
-                        <?php echo date('d M Y', strtotime($b['start_date'])); ?>
-                        &rarr;
-                        <?php echo date('d M Y', strtotime($b['end_date'])); ?>
-                    </span>
-                    <?php if (!empty($b['guide_name'])): ?>
-                    <span class="booking-card__meta-item">
-                        <i class="fas fa-user-tie"></i>
-                        Guide: <?php echo htmlspecialchars($b['guide_name']); ?>
-                    </span>
-                    <?php endif; ?>
-                    <span class="booking-card__meta-item">
-                        <i class="fas fa-users"></i>
-                        <?php echo (int)$b['seats']; ?> seat<?php echo $b['seats'] !== 1 ? 's' : ''; ?> booked
-                    </span>
-                    <span class="booking-card__meta-item">
-                        <i class="fas fa-chair"></i>
-                        <?php $remaining = max(0, $b['max_participants'] - $b['current_participants']); ?>
-                        <?php echo $remaining; ?> seat<?php echo $remaining !== 1 ? 's' : ''; ?> remaining in trip
-                    </span>
-                    <span class="booking-card__meta-item">
-                        <i class="fas fa-tag"></i>
-                        <?php echo number_format($b['price'], 2); ?> SAR per person
-                    </span>
-                </div>
-
-                <!-- Actions row -->
-                <div class="booking-card__actions">
-                    <a href="<?php echo $base; ?>/trip-details.php?id=<?php echo (int)$b['trip_id']; ?>" class="btn btn-outline btn-sm">
-                        <i class="fas fa-eye"></i> View Trip
-                    </a>
-
-                    <?php if ($canCancel): ?>
-                    <a href="?cancel=<?php echo (int)$b['booking_id']; ?>"
-                       class="btn btn-danger btn-sm"
-                       onclick="return confirm('Are you sure you want to cancel this booking?');">
-                        <i class="fas fa-times"></i> Cancel Booking
-                    </a>
+                $statusBadgeClass = match ($b['booking_status']) {
+                    'confirmed' => 'booking-status--confirmed',
+                    'cancelled' => 'booking-status--cancelled',
+                    default => 'booking-status--pending',
+                };
+                $statusIcon = match ($b['booking_status']) {
+                    'confirmed' => 'fa-check-circle',
+                    'cancelled' => 'fa-times-circle',
+                    default => 'fa-clock',
+                };
+                $statusLabel = ucfirst($b['booking_status']);
+                ?>
+                <div class="booking-card">
+                    <!-- Trip image -->
+                    <?php if ($imageUrl): ?>
+                        <img src="<?php echo $imageUrl; ?>" alt="<?php echo htmlspecialchars($b['title']); ?>"
+                            class="booking-card__img">
+                    <?php else: ?>
+                        <div class="booking-card__img-placeholder">
+                            <i class="fas <?php echo $catIcon; ?>"></i>
+                        </div>
                     <?php endif; ?>
 
-                    <span class="booking-card__booked-date">
-                        <i class="fas fa-calendar-plus"></i>
-                        Booked on <?php echo date('d M Y', strtotime($b['booking_date'])); ?>
-                    </span>
+                    <!-- Body -->
+                    <div class="booking-card__body">
+                        <div class="booking-card__header">
+                            <h3 class="booking-card__title">
+                                <?php echo htmlspecialchars($b['title']); ?>
+                            </h3>
+                            <span class="booking-status <?php echo $statusBadgeClass; ?>">
+                                <i class="fas <?php echo $statusIcon; ?>"></i>
+                                <?php echo $statusLabel; ?>
+                            </span>
+                        </div>
+
+                        <div class="booking-card__meta">
+                            <span class="booking-card__meta-item">
+                                <i class="fas fa-map-marker-alt"></i>
+                                <?php echo htmlspecialchars($b['location']); ?>
+                            </span>
+                            <span class="booking-card__meta-item">
+                                <i class="fas fa-calendar-alt"></i>
+                                <?php echo date('d M Y', strtotime($b['start_date'])); ?>
+                                &rarr;
+                                <?php echo date('d M Y', strtotime($b['end_date'])); ?>
+                            </span>
+                            <?php if (!empty($b['guide_name'])): ?>
+                                <span class="booking-card__meta-item">
+                                    <i class="fas fa-user-tie"></i>
+                                    Guide: <?php echo htmlspecialchars($b['guide_name']); ?>
+                                </span>
+                            <?php endif; ?>
+                            <span class="booking-card__meta-item">
+                                <i class="fas fa-users"></i>
+                                <?php echo (int) $b['seats']; ?> seat<?php echo $b['seats'] !== 1 ? 's' : ''; ?> booked
+                            </span>
+                            <span class="booking-card__meta-item">
+                                <i class="fas fa-chair"></i>
+                                <?php $remaining = max(0, $b['max_participants'] - $b['current_participants']); ?>
+                                <?php echo $remaining; ?> seat<?php echo $remaining !== 1 ? 's' : ''; ?> remaining in trip
+                            </span>
+                            <span class="booking-card__meta-item">
+                                <i class="fas fa-tag"></i>
+                                <?php echo number_format($b['price'], 2); ?> SAR per person
+                            </span>
+                        </div>
+
+                        <!-- Actions row -->
+                        <div class="booking-card__actions">
+                            <a href="<?php echo $base; ?>/trip-details.php?id=<?php echo (int) $b['trip_id']; ?>"
+                                class="btn btn-outline btn-sm">
+                                <i class="fas fa-eye"></i> View Trip
+                            </a>
+
+                            <?php if ($canCancel): ?>
+                                <a href="?cancel=<?php echo (int) $b['booking_id']; ?>" class="btn btn-danger btn-sm"
+                                    onclick="return confirm('Are you sure you want to cancel this booking?');">
+                                    <i class="fas fa-times"></i> Cancel Booking
+                                </a>
+                            <?php endif; ?>
+
+                            <span class="booking-card__booked-date">
+                                <i class="fas fa-calendar-plus"></i>
+                                Booked on <?php echo date('d M Y', strtotime($b['booking_date'])); ?>
+                            </span>
+                        </div>
+                    </div>
                 </div>
-            </div>
-        </div>
-        <?php endforeach; ?>
+            <?php endforeach; ?>
         <?php endif; ?>
 
     </div>

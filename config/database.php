@@ -4,7 +4,7 @@
 // =============================================
 
 $DB_HOST = 'localhost';
-$DB_NAME = 'smart_tourism_ksa';
+$DB_NAME = 'aaasudi';
 $DB_USER = 'root';
 $DB_PASS = '';
 

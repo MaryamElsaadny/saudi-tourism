@@ -3,56 +3,59 @@
 // Admin: Trip Participants – Smart Tourism KSA
 // =============================================
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('admin');
 
-$tripId = (int)getGet('trip_id');
+$tripId = (int) getGet('trip_id');
 if ($tripId <= 0) {
-    setFlash('error', 'Invalid trip ID.');
+    setFlash('error', t('admin_trip_invalid_id'));
     redirect(baseUrl() . '/admin/manage-trips.php');
 }
 
 // Load trip info
-$tStmt = $pdo->prepare("SELECT t.*, g.tourName AS guide_name FROM trips t LEFT JOIN tourguide g ON g.tourID = t.guide_id WHERE t.id = ? LIMIT 1");
+$tStmt = $pdo->prepare('SELECT t.*, g.tourName AS guide_name FROM trips t LEFT JOIN tourguide g ON g.tourID = t.guide_id WHERE t.id = ? LIMIT 1');
 $tStmt->execute([$tripId]);
 $trip = $tStmt->fetch();
 if (!$trip) {
-    setFlash('error', 'Trip not found.');
+    setFlash('error', t('admin_trip_not_found'));
     redirect(baseUrl() . '/admin/manage-trips.php');
 }
 
 // ---- Handle Remove Participant (Admin only) ----
 if (isset($_GET['remove'])) {
-    $userId = (int)$_GET['remove'];
+    $userId = (int) $_GET['remove'];
     $source = $_GET['source'] ?? 'booking'; // 'booking' | 'trip_participant'
 
     if ($source === 'trip_participant') {
-        $pdo->prepare("DELETE FROM trip_participants WHERE trip_id = ? AND user_id = ?")
+        $pdo->prepare('DELETE FROM trip_participants WHERE trip_id = ? AND user_id = ?')
             ->execute([$tripId, $userId]);
     } else {
-        $pdo->prepare("DELETE FROM bookings WHERE trip_id = ? AND tourist_id = ?")
+        $pdo->prepare('DELETE FROM bookings WHERE trip_id = ? AND tourist_id = ?')
             ->execute([$tripId, $userId]);
     }
 
-    // Recalculate current_participants accurately
+    $bc = bookingConfirmedPredicate($pdo, null);
     $pdo->prepare("
         UPDATE trips SET current_participants = (
             SELECT COUNT(DISTINCT sub.uid) FROM (
-                SELECT tourist_id AS uid FROM bookings   WHERE trip_id = ? AND status = 'confirmed'
+                SELECT tourist_id AS uid FROM bookings   WHERE trip_id = ? AND {$bc}
                 UNION ALL
                 SELECT user_id    AS uid FROM trip_participants WHERE trip_id = ?
-                  AND user_id NOT IN (SELECT tourist_id FROM bookings WHERE trip_id = ? AND status = 'confirmed')
+                  AND user_id NOT IN (SELECT tourist_id FROM bookings WHERE trip_id = ? AND {$bc})
             ) sub
         ) WHERE id = ?
     ")->execute([$tripId, $tripId, $tripId, $tripId]);
 
-    setFlash('success', 'Participant removed successfully.');
+    setFlash('success', t('admin_trip_participant_removed'));
     redirect(baseUrl() . '/admin/trip-participants.php?trip_id=' . $tripId);
 }
 
 // -----------------------------------------------------------------------
 // Load participants from BOTH sources (UNION, de-duplicated)
 // -----------------------------------------------------------------------
+$bcb = bookingConfirmedPredicate($pdo, 'b');
+$bc0 = bookingConfirmedPredicate($pdo, null);
 $pStmt = $pdo->prepare("
     SELECT
         b.tourist_id AS user_id,
@@ -61,7 +64,7 @@ $pStmt = $pdo->prepare("
         'booking'    AS source
     FROM bookings b
     JOIN tourist t ON t.touristID = b.tourist_id
-    WHERE b.trip_id = ? AND b.status = 'confirmed'
+    WHERE b.trip_id = ? AND {$bcb}
 
     UNION ALL
 
@@ -74,7 +77,7 @@ $pStmt = $pdo->prepare("
     JOIN tourist t ON t.touristID = tp.user_id
     WHERE tp.trip_id = ?
       AND tp.user_id NOT IN (
-          SELECT tourist_id FROM bookings WHERE trip_id = ? AND status = 'confirmed'
+          SELECT tourist_id FROM bookings WHERE trip_id = ? AND {$bc0}
       )
 
     ORDER BY joined_at ASC
@@ -83,24 +86,28 @@ $pStmt->execute([$tripId, $tripId, $tripId]);
 $participants = $pStmt->fetchAll();
 
 // Self-heal current_participants
+$bc = bookingConfirmedPredicate($pdo, null);
 $pdo->prepare("
     UPDATE trips SET current_participants = (
         SELECT COUNT(DISTINCT sub.uid) FROM (
-            SELECT tourist_id AS uid FROM bookings   WHERE trip_id = ? AND status = 'confirmed'
+            SELECT tourist_id AS uid FROM bookings   WHERE trip_id = ? AND {$bc}
             UNION ALL
             SELECT user_id    AS uid FROM trip_participants WHERE trip_id = ?
-              AND user_id NOT IN (SELECT tourist_id FROM bookings WHERE trip_id = ? AND status = 'confirmed')
+              AND user_id NOT IN (SELECT tourist_id FROM bookings WHERE trip_id = ? AND {$bc})
         ) sub
     ) WHERE id = ?
 ")->execute([$tripId, $tripId, $tripId, $tripId]);
 
 // Reload trip with accurate count
-$tStmt = $pdo->prepare("SELECT t.*, g.tourName AS guide_name FROM trips t LEFT JOIN tourguide g ON g.tourID = t.guide_id WHERE t.id = ? LIMIT 1");
+$tStmt = $pdo->prepare('SELECT t.*, g.tourName AS guide_name FROM trips t LEFT JOIN tourguide g ON g.tourID = t.guide_id WHERE t.id = ? LIMIT 1');
 $tStmt->execute([$tripId]);
 $trip = $tStmt->fetch();
 
-$pageTitle = 'Participants – ' . htmlspecialchars($trip['title']);
+$tripTitle = translateField($trip, 'title');
+$tripLoc   = translateField($trip, 'location');
+$guideDisp = (string) ($trip['guide_name'] ?? '');
 
+$pageTitle = t('admin_tp_page_title') . ' — ' . htmlspecialchars($tripTitle);
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -156,7 +163,7 @@ require_once __DIR__ . '/../includes/header.php';
 .tp-table th {
     background: #f8f9fa;
     padding: 14px 18px;
-    text-align: left;
+    text-align: start;
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -183,7 +190,7 @@ require_once __DIR__ . '/../includes/header.php';
     font-size: 0.9rem;
     overflow: hidden;
     vertical-align: middle;
-    margin-right: 10px;
+    margin-inline-end: 10px;
     flex-shrink: 0;
 }
 .tp-avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
@@ -206,51 +213,48 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <div class="page-banner" style="background-image: url('https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=1200');">
-    <h1>Trip Participants</h1>
+    <h1><?php echo t('admin_tp_heading'); ?></h1>
 </div>
 
 <section class="section">
     <div class="container">
 
-        <!-- Back -->
         <a href="<?php echo $base; ?>/admin/manage-trips.php" class="btn btn-outline btn-sm mb-30">
-            <i class="fas fa-arrow-left"></i> Back to Trips
+            <i class="fas fa-arrow-left"></i> <?php echo t('admin_trip_back_trips'); ?>
         </a>
 
-        <!-- Trip Info Header -->
         <div class="tp-header">
             <div class="tp-header__info">
-                <h2><?php echo htmlspecialchars($trip['title']); ?></h2>
+                <h2><?php echo htmlspecialchars($tripTitle); ?></h2>
                 <p>
                     <i class="fas fa-map-marker-alt" style="color:var(--primary);"></i>
-                    <?php echo htmlspecialchars($trip['location']); ?>
+                    <?php echo htmlspecialchars($tripLoc); ?>
                     &nbsp;·&nbsp;
                     <i class="fas fa-calendar" style="color:var(--primary);"></i>
                     <?php echo date('d M Y', strtotime($trip['start_date'])); ?> → <?php echo date('d M Y', strtotime($trip['end_date'])); ?>
-                    <?php if (!empty($trip['guide_name'])): ?>
+                    <?php if ($guideDisp !== ''): ?>
                     &nbsp;·&nbsp;
                     <i class="fas fa-user-tie" style="color:var(--primary);"></i>
-                    Guide: <?php echo htmlspecialchars($trip['guide_name']); ?>
+                    <?php echo t('admin_trip_field_guide'); ?>: <?php echo htmlspecialchars($guideDisp); ?>
                     <?php endif; ?>
                 </p>
             </div>
             <div class="tp-stat">
                 <div class="tp-stat__item" style="background:#f0f7f2;color:var(--primary);">
                     <div style="font-size:1.3rem;"><?php echo count($participants); ?></div>
-                    <div style="font-size:0.72rem;font-weight:500;">Joined</div>
+                    <div style="font-size:0.72rem;font-weight:500;"><?php echo t('admin_tp_stat_joined'); ?></div>
                 </div>
                 <div class="tp-stat__item" style="background:#eff6ff;color:#2563eb;">
                     <div style="font-size:1.3rem;"><?php echo max(0, $trip['max_participants'] - count($participants)); ?></div>
-                    <div style="font-size:0.72rem;font-weight:500;">Spots Left</div>
+                    <div style="font-size:0.72rem;font-weight:500;"><?php echo t('admin_tp_stat_spots'); ?></div>
                 </div>
                 <div class="tp-stat__item" style="background:#f9fafb;color:#6b7280;">
                     <div style="font-size:1.3rem;"><?php echo $trip['max_participants']; ?></div>
-                    <div style="font-size:0.72rem;font-weight:500;">Capacity</div>
+                    <div style="font-size:0.72rem;font-weight:500;"><?php echo t('admin_trip_field_capacity'); ?></div>
                 </div>
             </div>
         </div>
 
-        <!-- Participants Table -->
         <?php if (!empty($participants)): ?>
         <div class="tp-table-wrap">
             <div class="tp-table-scroll">
@@ -258,18 +262,19 @@ require_once __DIR__ . '/../includes/header.php';
                 <thead>
                     <tr>
                         <th>#</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Source</th>
-                        <th>Joined Date</th>
-                        <th>Action</th>
+                        <th><?php echo t('admin_tp_col_name'); ?></th>
+                        <th><?php echo t('admin_tp_col_email'); ?></th>
+                        <th><?php echo t('admin_tp_col_phone'); ?></th>
+                        <th><?php echo t('admin_tp_col_source'); ?></th>
+                        <th><?php echo t('admin_tp_col_joined'); ?></th>
+                        <th><?php echo t('admin_tp_col_action'); ?></th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php foreach ($participants as $i => $p):
-                        $srcLabel = $p['source'] === 'booking' ? 'Booked' : 'Direct';
+                        $srcLabel = $p['source'] === 'booking' ? t('admin_trip_source_booking') : t('admin_trip_source_direct');
                         $srcColor = $p['source'] === 'booking' ? '#2563eb' : '#059669';
+                        $rmMsg = str_replace('{name}', $p['touristName'], t('admin_trip_remove_confirm_tpl'));
                     ?>
                     <tr>
                         <td style="color:var(--text-light);font-weight:600;"><?php echo $i + 1; ?></td>
@@ -292,15 +297,15 @@ require_once __DIR__ . '/../includes/header.php';
                             <span style="font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
                                          background:<?php echo $srcColor; ?>18;color:<?php echo $srcColor; ?>;
                                          padding:3px 10px;border-radius:50px;">
-                                <?php echo $srcLabel; ?>
+                                <?php echo htmlspecialchars($srcLabel); ?>
                             </span>
                         </td>
                         <td><?php echo date('d M Y, H:i', strtotime($p['joined_at'])); ?></td>
                         <td>
                             <a href="?trip_id=<?php echo $tripId; ?>&remove=<?php echo $p['user_id']; ?>&source=<?php echo urlencode($p['source']); ?>"
                                class="tp-remove-btn"
-                               onclick="return confirm('Remove <?php echo htmlspecialchars(addslashes($p['touristName'])); ?> from this trip?')">
-                                <i class="fas fa-user-minus"></i> Remove
+                               onclick="return confirm(<?php echo json_encode($rmMsg, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT); ?>)">
+                                <i class="fas fa-user-minus"></i> <?php echo t('admin_trip_remove_btn'); ?>
                             </a>
                         </td>
                     </tr>
@@ -312,7 +317,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php else: ?>
         <div class="empty-state">
             <i class="fas fa-users"></i>
-            <p>No participants yet.</p>
+            <p><?php echo t('admin_trip_no_participants'); ?></p>
         </div>
         <?php endif; ?>
 

@@ -1,21 +1,33 @@
 <?php
 // =============================================
-// Public Places Page – Smart Tourism KSA
+// Public Places Page - Smart Tourism KSA
 // =============================================
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/includes/translations.php';
 require_once __DIR__ . '/config/database.php';
 
 $pageTitle = t('places_banner');
-$cat = getGet('cat');
+$cat = trim(getGet('cat'));
+$catLower = strtolower($cat);
 
-if ($cat) {
-    $stmt = $pdo->prepare("SELECT * FROM place WHERE placeCategory LIKE ? ORDER BY placeTitle ASC");
-    $stmt->execute(["%$cat%"]);
-}
-else {
-    $stmt = $pdo->query("SELECT * FROM place ORDER BY placeTitle ASC");
+if ($catLower) {
+    if (pdo_has_column($pdo, 'place', 'placeCategory_en')) {
+        $stmt = $pdo->prepare('SELECT placeID, placeTitle_en, placeTitle_ar, placeDesc_en, placeDesc_ar, placeImage, placeCategory_en, placeCategory_ar, latitude, longitude FROM place WHERE (is_deleted IS NULL OR is_deleted=0) AND (LOWER(placeCategory_en) = ? OR LOWER(placeCategory_en) LIKE ? OR LOWER(IFNULL(placeCategory_ar,\'\')) LIKE ?) ORDER BY placeTitle_en ASC');
+        $stmt->execute([$catLower, "%$catLower%", "%$catLower%"]);
+    } else {
+        $stmt = $pdo->prepare('SELECT placeID, placeTitle, placeDesc, placeImage, placeCategory, latitude, longitude FROM place WHERE (is_deleted IS NULL OR is_deleted=0) AND (LOWER(placeCategory) = ? OR LOWER(placeCategory) LIKE ?) ORDER BY placeTitle ASC');
+        $stmt->execute([$catLower, "%$catLower%"]);
+    }
+} else {
+    if (pdo_has_column($pdo, 'place', 'placeTitle_en')) {
+        $stmt = $pdo->query('SELECT placeID, placeTitle_en, placeTitle_ar, placeDesc_en, placeDesc_ar, placeImage, placeCategory_en, placeCategory_ar, latitude, longitude FROM place WHERE (is_deleted IS NULL OR is_deleted=0) ORDER BY placeTitle_en ASC');
+    } else {
+        $stmt = $pdo->query('SELECT placeID, placeTitle, placeDesc, placeImage, placeCategory, latitude, longitude FROM place WHERE (is_deleted IS NULL OR is_deleted=0) ORDER BY placeTitle ASC');
+    }
 }
 $places = $stmt->fetchAll();
+
+$allCategories = getAllCategories();
 
 require_once __DIR__ . '/includes/header.php';
 ?>
@@ -161,29 +173,47 @@ require_once __DIR__ . '/includes/header.php';
 </style>
 
 <!-- ===================== Banner ===================== -->
-<div class="page-banner" style="background-image: url('https://images.unsplash.com/photo-1578895101408-1a36b834405b?w=1200');">
-    <h1><?php echo $cat ? htmlspecialchars($cat) . ' ' . t('places_banner_cat') : t('places_banner'); ?></h1>
+<div class="page-banner" style="background-image: url('<?php echo photoUrl("PLACES.jpeg"); ?>');">
+    <h1><?php echo $catLower ? getCategoryLabel($catLower) . ' ' . t('places_banner_cat') : t('places_banner'); ?></h1>
 </div>
+
+<!-- ===================== Category Filter Bar ===================== -->
+<section style="background:#f8faf8;border-bottom:1px solid #e2e8f0;padding:18px 0">
+    <div class="container" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+        <a href="<?php echo $base; ?>/places.php"
+           class="btn btn-sm <?php echo !$catLower ? 'btn-primary' : 'btn-outline'; ?>"
+           style="border-radius:30px">
+            <?php echo t('cat_all'); ?>
+        </a>
+        <?php foreach ($allCategories as $c): ?>
+        <a href="<?php echo $base; ?>/places.php?cat=<?php echo $c['key']; ?>"
+           class="btn btn-sm <?php echo $catLower === $c['key'] ? 'btn-primary' : 'btn-outline'; ?>"
+           style="border-radius:30px">
+            <?php echo htmlspecialchars($c['label']); ?>
+        </a>
+        <?php endforeach; ?>
+    </div>
+</section>
 
 <!-- ===================== Cards Section ===================== -->
 <section class="section">
     <div class="container">
 
-        <?php if ($cat): ?>
+        <?php if ($catLower): ?>
         <div class="mb-20">
             <a href="<?php echo $base; ?>/places.php" class="btn btn-outline btn-sm">
                 <i class="fas fa-arrow-<?php echo $isRtl ? 'right' : 'left'; ?>"></i>
                 <?php echo t('places_all_btn'); ?>
             </a>
         </div>
-        <?php
-endif; ?>
+        <?php endif; ?>
+
 
         <?php if (!empty($places)): ?>
         <div class="places-grid">
             <?php foreach ($places as $place):
         $placeId = (int)$place['placeID'];
-        $title = htmlspecialchars($place['placeTitle']);
+        $title = htmlspecialchars(translateField($place, 'placeTitle'));
         $image = $place['placeImage'];
         $hasCoords = !empty($place['latitude']) && !empty($place['longitude']);
         $lat = $hasCoords ? floatval($place['latitude']) : null;

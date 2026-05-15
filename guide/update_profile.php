@@ -31,12 +31,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$guideID = (int)getUserId();
+$guideID = (int) getUserId();
 
-$name  = trim($_POST['name'] ?? '');
-$bio   = trim($_POST['bio'] ?? '');
+$name = trim($_POST['name'] ?? '');
+$bio = trim($_POST['bio'] ?? '');
 $langs = trim($_POST['languages'] ?? '');
-$exp   = trim($_POST['experience'] ?? '');
+$exp = trim($_POST['experience'] ?? '');
 
 // =======================
 // Validation
@@ -47,7 +47,7 @@ if (strlen($name) < 2 || strlen($name) > 100) {
     exit;
 }
 
-if (!is_numeric($exp) || (int)$exp < 0 || (int)$exp > 60) {
+if (!is_numeric($exp) || (int) $exp < 0 || (int) $exp > 60) {
     ob_end_clean();
     echo json_encode(['success' => false, 'message' => 'Invalid experience value.']);
     exit;
@@ -83,7 +83,7 @@ try {
         htmlspecialchars($name, ENT_QUOTES, 'UTF-8'),
         htmlspecialchars($bio, ENT_QUOTES, 'UTF-8'), // 👈 bio مش tourBio
         htmlspecialchars($langs, ENT_QUOTES, 'UTF-8'),
-        (int)$exp,
+        (int) $exp,
     ];
 
     if ($photoVal) {
@@ -110,7 +110,7 @@ try {
         'success' => true,
         'message' => 'Profile updated successfully.',
         'photo' => $photoVal,
-        'name'  => htmlspecialchars($name, ENT_QUOTES, 'UTF-8'),
+        'name' => htmlspecialchars($name, ENT_QUOTES, 'UTF-8'),
     ]);
 
 } catch (Throwable $e) {

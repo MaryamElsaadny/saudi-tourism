@@ -19,7 +19,7 @@ $allGuides = $pdo->query("SELECT tourID, tourName FROM tourguide ORDER BY tourNa
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
-<div class="page-banner" style="background-image:url('https://images.unsplash.com/photo-1519817914152-22d216bb9170?w=1200');background-size:cover;background-position:center;">
+<div class="page-banner" style="background-image:url('<?php echo photoUrl("بروفايل السايح.jpeg"); ?>');background-size:cover;background-position:center;">
     <h1><?php echo t('profile_banner'); ?></h1>
 </div>
 <section class="section" style="background:var(--bg-light);min-height:70vh;">

@@ -5,7 +5,7 @@ $pageTitle = t('contact_banner');
 require_once __DIR__ . '/includes/header.php';
 ?>
 
-<div class="page-banner" style="background-image: url('https://images.unsplash.com/photo-1609599006353-e629aaabfeae?w=1200');">
+<div class="page-banner" style="background-image: url('<?php echo photoUrl("كونتنت اس.jpeg"); ?>');">
     <h1><?php echo t('contact_banner'); ?></h1>
 </div>
 

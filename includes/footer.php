@@ -25,11 +25,13 @@
             <div class="footer-links">
                 <h4><?php echo t('footer_categories'); ?></h4>
                 <ul>
-                    <li><a href="<?php echo $base; ?>/places.php?cat=History"><?php echo t('cat_history'); ?></a></li>
-                    <li><a href="<?php echo $base; ?>/places.php?cat=Cultural"><?php echo t('cat_cultural'); ?></a></li>
-                    <li><a href="<?php echo $base; ?>/places.php?cat=Nature"><?php echo t('cat_nature'); ?></a></li>
-                    <li><a href="<?php echo $base; ?>/places.php?cat=Adventure"><?php echo t('cat_adventure'); ?></a>
-                    </li>
+                    <li><a href="<?php echo $base; ?>/places.php?cat=entertainment"><?php echo t('cat_entertainment_lbl'); ?></a></li>
+                    <li><a href="<?php echo $base; ?>/places.php?cat=natural"><?php echo t('cat_natural_lbl'); ?></a></li>
+                    <li><a href="<?php echo $base; ?>/places.php?cat=heritage"><?php echo t('cat_heritage_lbl'); ?></a></li>
+                    <li><a href="<?php echo $base; ?>/places.php?cat=marine"><?php echo t('cat_marine_lbl'); ?></a></li>
+                    <li><a href="<?php echo $base; ?>/places.php?cat=shopping"><?php echo t('cat_shopping_lbl'); ?></a></li>
+                    <li><a href="<?php echo $base; ?>/places.php?cat=religious"><?php echo t('cat_religious_lbl'); ?></a></li>
+                    <li><a href="<?php echo $base; ?>/places.php?cat=adventure"><?php echo t('cat_adventure_lbl'); ?></a></li>
                 </ul>
             </div>
             <div class="footer-links">

@@ -69,13 +69,18 @@ switch ($action) {
     case 'submit_request':
         $tripID = intval($_POST['trip_id']);
         
-        // Verify ownership and check if already submitted
-        $stmt = $pdo->prepare("SELECT status FROM privatetrip WHERE tripID = ? AND touristID = ?");
+        // Verify ownership, get status, and verify a guide is assigned
+        $stmt = $pdo->prepare("SELECT status, guide_id FROM privatetrip WHERE tripID = ? AND touristID = ?");
         $stmt->execute([$tripID, $userID]);
         $row = $stmt->fetch();
         
         if (!$row) {
             echo json_encode(['success' => false, 'message' => 'Trip not found']);
+            break;
+        }
+
+        if (empty($row['guide_id'])) {
+            echo json_encode(['success' => false, 'message' => 'Cannot submit request: No guide selected for this trip.']);
             break;
         }
 

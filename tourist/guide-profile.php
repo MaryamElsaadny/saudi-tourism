@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 
 $guideID = isset($_GET['id']) ? intval($_GET['id']) : 0;
@@ -55,7 +56,7 @@ $totalTourists = $touristsStmt->fetchColumn() ?: 0;
 // that the guide is linked to via group trips. Fallback: show random places.
 // Best available: show all places (general showcase), limited to 8.
 $placesStmt = $pdo->query("
-    SELECT placeID, placeTitle, placeLocation, placeCategory, placeImage
+    SELECT placeID, placeTitle_en, placeTitle_ar, placeLocation_en, placeLocation_ar, placeCategory_en, placeCategory_ar, placeImage
     FROM place
     ORDER BY RAND()
     LIMIT 8
@@ -587,7 +588,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="gp-place-card">
                     <?php if (!empty($place['placeImage'])): ?>
                         <img src="<?php echo $base; ?>/uploads/places/<?php echo htmlspecialchars($place['placeImage']); ?>"
-                             alt="<?php echo htmlspecialchars($place['placeTitle']); ?>"
+                             alt="<?php echo htmlspecialchars(translateField($place, 'placeTitle')); ?>"
                              class="gp-place-img"
                              onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
                         <div class="gp-place-img-placeholder" style="display:none;"><i class="fas fa-mountain"></i></div>
@@ -595,9 +596,9 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="gp-place-img-placeholder"><i class="fas fa-mountain"></i></div>
                     <?php endif; ?>
                     <div class="gp-place-body">
-                        <p class="gp-place-name"><?php echo htmlspecialchars($place['placeTitle']); ?></p>
-                        <p class="gp-place-loc"><i class="fas fa-map-marker-alt"></i><?php echo htmlspecialchars($place['placeLocation']); ?></p>
-                        <span class="gp-place-badge"><?php echo htmlspecialchars($place['placeCategory']); ?></span>
+                        <p class="gp-place-name"><?php echo htmlspecialchars(translateField($place, 'placeTitle')); ?></p>
+                        <p class="gp-place-loc"><i class="fas fa-map-marker-alt"></i><?php echo htmlspecialchars(translateField($place, 'placeLocation')); ?></p>
+                        <span class="gp-place-badge"><?php echo htmlspecialchars(translateField($place, 'placeCategory')); ?></span>
                     </div>
                 </div>
                 <?php endforeach; ?>

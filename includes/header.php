@@ -80,15 +80,17 @@ endif; ?>
                 <li class="nav-dropdown">
                     <a href="#" class="nav-link <?php echo in_array($currentPage, ['places']) ? 'active' : ''; ?>"><?php echo t('nav_destinations'); ?> <i class="fas fa-chevron-down"></i></a>
                     <ul class="dropdown-menu">
-                        <li><a href="<?php echo $base; ?>/places.php?cat=History"><?php echo t('cat_history'); ?></a></li>
-                        <li><a href="<?php echo $base; ?>/places.php?cat=Cultural"><?php echo t('cat_cultural'); ?></a></li>
-                        <li><a href="<?php echo $base; ?>/places.php?cat=Nature"><?php echo t('cat_nature'); ?></a></li>
-                        <li><a href="<?php echo $base; ?>/places.php?cat=Adventure"><?php echo t('cat_adventure'); ?></a></li>
-                        <li><a href="<?php echo $base; ?>/places.php?cat=Entertainment"><?php echo t('cat_entertainment'); ?></a></li>
+                        <li><a href="<?php echo $base; ?>/places.php?cat=entertainment"><?php echo t('cat_entertainment_lbl'); ?></a></li>
+                        <li><a href="<?php echo $base; ?>/places.php?cat=natural"><?php echo t('cat_natural_lbl'); ?></a></li>
+                        <li><a href="<?php echo $base; ?>/places.php?cat=heritage"><?php echo t('cat_heritage_lbl'); ?></a></li>
+                        <li><a href="<?php echo $base; ?>/places.php?cat=marine"><?php echo t('cat_marine_lbl'); ?></a></li>
+                        <li><a href="<?php echo $base; ?>/places.php?cat=shopping"><?php echo t('cat_shopping_lbl'); ?></a></li>
+                        <li><a href="<?php echo $base; ?>/places.php?cat=religious"><?php echo t('cat_religious_lbl'); ?></a></li>
+                        <li><a href="<?php echo $base; ?>/places.php?cat=adventure"><?php echo t('cat_adventure_lbl'); ?></a></li>
                     </ul>
                 </li>
                 <li><a href="<?php echo $base; ?>/places.php" class="nav-link <?php echo $currentPage === 'places' ? 'active' : ''; ?>"><?php echo t('nav_places'); ?></a></li>
-                <li><a href="<?php echo $base; ?>/trips.php" class="nav-link <?php echo $currentPage === 'trips' ? 'active' : ''; ?>">Trips</a></li>
+                <li><a href="<?php echo $base; ?>/trips.php" class="nav-link <?php echo $currentPage === 'trips' ? 'active' : ''; ?>"><?php echo t('nav_trips'); ?></a></li>
                 <li><a href="<?php echo $base; ?>/events.php" class="nav-link <?php echo $currentPage === 'events' ? 'active' : ''; ?>"><?php echo t('nav_events'); ?></a></li>
                 <li><a href="<?php echo $base; ?>/contact.php" class="nav-link <?php echo $currentPage === 'contact' ? 'active' : ''; ?>"><?php echo t('nav_contact'); ?></a></li>
                 <?php if (isLoggedIn()): ?>

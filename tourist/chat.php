@@ -107,7 +107,7 @@ require_once __DIR__ . '/../includes/header.php';
 @media(max-width:768px){.chat-page{grid-template-columns:1fr;}.chat-sidebar{display:none;}.chat-sidebar.mobile-open{display:flex;position:fixed;inset:0;z-index:500;width:100%;}}
 </style>
 
-<div class="page-banner" style="background-image:url('https://images.unsplash.com/photo-1578895101408-1a36b834405b?w=1200');background-size:cover;background-position:center;">
+<div class="page-banner" style="background-image:url('<?php echo photoUrl("شات السياح.jpeg"); ?>');background-size:cover;background-position:center;">
     <h1>Chat with Tour Guides</h1>
 </div>
 

@@ -41,6 +41,41 @@ function t($key)
     return $GLOBALS['translations'][$key] ?? $key;
 }
 
+/**
+ * True if the given column exists on a table in the current database (cached per request).
+ */
+function pdo_has_column(PDO $pdo, string $table, string $column): bool
+{
+    static $cache = [];
+    $key = $table . '.' . $column;
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
+    try {
+        $st = $pdo->prepare(
+            'SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1'
+        );
+        $st->execute([$table, $column]);
+        $cache[$key] = (bool) $st->fetchColumn();
+    } catch (Throwable $e) {
+        $cache[$key] = false;
+    }
+    return $cache[$key];
+}
+
+/**
+ * SQL fragment for "booking is confirmed" — supports legacy `status` or bilingual `status_en`.
+ *
+ * @param string|null $alias Table alias (e.g. 'b') or null for unqualified column names.
+ */
+function bookingConfirmedPredicate(PDO $pdo, ?string $alias = 'b'): string
+{
+    $col = pdo_has_column($pdo, 'bookings', 'status_en') ? 'status_en' : 'status';
+    $prefix = ($alias !== null && $alias !== '') ? $alias . '.' : '';
+
+    return $prefix . $col . " = 'confirmed'";
+}
+
 initLang();
 
 // Get base URL dynamically
@@ -58,6 +93,30 @@ function baseUrl()
         $base = $script;
     }
     return $protocol . '://' . $host . $base;
+}
+
+/**
+ * photoUrl($filename)
+ *
+ * Returns a fully-qualified, environment-independent URL for a file
+ * stored inside the /photos directory at the project root.
+ *
+ * Usage (PHP):
+ *   background-image: url('<?php echo photoUrl("الرياض.jpeg"); ?>')
+ *
+ * Usage (CSS background shorthand or inline style):
+ *   style="background-image: url('<?php echo photoUrl("صور.png"); ?>')"
+ *
+ * This replaces all hardcoded paths like:
+ *   'photos/file.jpg'          (from root pages)
+ *   '../photos/file.jpg'       (from subdirectory pages)
+ *
+ * @param  string $filename  Filename only (no directory prefix)
+ * @return string            Full URL: https://host/saudi-tourism/photos/file.jpg
+ */
+function photoUrl(string $filename): string
+{
+    return baseUrl() . '/photos/' . rawurlencode($filename);
 }
 
 // ---- Session / Auth Helpers ----

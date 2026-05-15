@@ -10,7 +10,7 @@ require_once __DIR__ . '/../config/database.php';
 requireRole('guide');
 
 $pageTitle = 'Manage Trip Bookings';
-$guideID   = getUserId();
+$guideID = getUserId();
 
 // --------------------------------------------------
 // Action: Update booking status (new `bookings` table)
@@ -78,107 +78,269 @@ require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <style>
-/* ---------- Hero ---------- */
-.gbk-hero {
-    background: linear-gradient(135deg, #0d3b1f 0%, #1a5c2e 55%, #2d7a4a 100%);
-    padding: 60px 20px 44px;
-    text-align: center;
-    position: relative;
-    overflow: hidden;
-}
-.gbk-hero::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: url('https://images.unsplash.com/photo-1578895101408-1a36b834405b?w=1400&q=60') center/cover no-repeat;
-    opacity: 0.14;
-}
-.gbk-hero__content { position: relative; z-index: 1; }
-.gbk-hero__eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
-    border-radius: 50px; padding: 6px 18px; color: rgba(255,255,255,0.9);
-    font-size: 0.8rem; font-weight: 600; letter-spacing: 0.08em;
-    text-transform: uppercase; margin-bottom: 14px; backdrop-filter: blur(6px);
-}
-.gbk-hero__title { font-family: var(--font-display); font-size: clamp(1.9rem,4vw,2.8rem); color: #fff; margin-bottom: 8px; }
-.gbk-hero__subtitle { color: rgba(255,255,255,0.75); font-size: 0.95rem; }
+    /* ---------- Hero ---------- */
+    .gbk-hero {
+        background: linear-gradient(135deg, #0d3b1f 0%, #1a5c2e 55%, #2d7a4a 100%);
+        padding: 60px 20px 44px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
 
-/* ---------- Stats strip ---------- */
-.gbk-stats {
-    display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 28px;
-}
-.gbk-stat {
-    background: #fff; border-radius: 14px; padding: 16px 24px;
-    box-shadow: 0 3px 14px rgba(0,0,0,0.07);
-    display: flex; align-items: center; gap: 12px; flex: 1; min-width: 140px;
-}
-.gbk-stat__icon {
-    width: 44px; height: 44px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 1.2rem;
-}
-.gbk-stat__icon--pending   { background: #fef3c7; color: #92400e; }
-.gbk-stat__icon--confirmed { background: #d1fae5; color: #065f46; }
-.gbk-stat__icon--total     { background: var(--bg-light); color: var(--primary); }
-.gbk-stat__num { font-size: 1.6rem; font-weight: 700; color: var(--primary-dark); line-height: 1; }
-.gbk-stat__label { font-size: 0.78rem; color: var(--text-light); font-weight: 500; }
+    .gbk-hero::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: url('<?php echo photoUrl("تريب بوكينج.jpeg"); ?>') center/cover no-repeat;
+        opacity: 0.55;
+    }
 
-/* ---------- Table ---------- */
-.gbk-table-wrap {
-    background: #fff; border-radius: 18px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.07); overflow: hidden;
-}
-.gbk-table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
-.gbk-table thead th {
-    background: var(--primary); color: #fff;
-    padding: 14px 16px; text-align: left; font-weight: 600;
-    font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em;
-    white-space: nowrap;
-}
-.gbk-table tbody tr { border-bottom: 1px solid #f0f0f0; transition: background 0.15s; }
-.gbk-table tbody tr:last-child { border: none; }
-.gbk-table tbody tr:hover { background: #fafdf8; }
-.gbk-table td { padding: 14px 16px; vertical-align: middle; color: var(--text-dark); }
+    .gbk-hero__content {
+        position: relative;
+        z-index: 1;
+    }
 
-/* trip thumbnail */
-.gbk-thumb {
-    width: 52px; height: 42px; border-radius: 8px;
-    object-fit: cover; display: block;
-}
-.gbk-thumb-placeholder {
-    width: 52px; height: 42px; border-radius: 8px;
-    background: var(--bg-light); display: flex;
-    align-items: center; justify-content: center;
-    color: var(--text-light); font-size: 1.1rem;
-}
+    .gbk-hero__eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 50px;
+        padding: 6px 18px;
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 0.8rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 14px;
+        backdrop-filter: blur(6px);
+    }
 
-/* status badge */
-.gbk-badge {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 4px 12px; border-radius: 50px;
-    font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
-    white-space: nowrap;
-}
-.gbk-badge--pending   { background: #fef3c7; color: #92400e; }
-.gbk-badge--confirmed { background: #d1fae5; color: #065f46; }
-.gbk-badge--cancelled { background: #f3f4f6; color: #6b7280; }
+    .gbk-hero__title {
+        font-family: var(--font-display);
+        font-size: clamp(1.9rem, 4vw, 2.8rem);
+        color: #fff;
+        margin-bottom: 8px;
+    }
 
-/* action form */
-.gbk-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .gbk-hero__subtitle {
+        color: rgba(255, 255, 255, 0.75);
+        font-size: 0.95rem;
+    }
 
-/* empty state */
-.gbk-empty { text-align: center; padding: 60px 20px; color: var(--text-light); }
-.gbk-empty i { font-size: 3rem; opacity: 0.25; display: block; margin-bottom: 16px; color: var(--primary); }
-.gbk-empty h3 { font-family: var(--font-display); font-size: 1.3rem; color: var(--text-dark); margin-bottom: 6px; }
+    /* ---------- Stats strip ---------- */
+    .gbk-stats {
+        display: flex;
+        gap: 16px;
+        flex-wrap: wrap;
+        margin-bottom: 28px;
+    }
 
-/* responsive */
-@media (max-width: 768px) {
-    .gbk-table thead { display: none; }
-    .gbk-table tbody tr { display: block; padding: 14px; border-radius: 14px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
-    .gbk-table td { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border: none; }
-    .gbk-table td::before { content: attr(data-label); font-weight: 600; font-size: 0.77rem; color: var(--text-light); flex-shrink: 0; }
-}
+    .gbk-stat {
+        background: #fff;
+        border-radius: 14px;
+        padding: 16px 24px;
+        box-shadow: 0 3px 14px rgba(0, 0, 0, 0.07);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex: 1;
+        min-width: 140px;
+    }
+
+    .gbk-stat__icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.2rem;
+    }
+
+    .gbk-stat__icon--pending {
+        background: #fef3c7;
+        color: #92400e;
+    }
+
+    .gbk-stat__icon--confirmed {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    .gbk-stat__icon--total {
+        background: var(--bg-light);
+        color: var(--primary);
+    }
+
+    .gbk-stat__num {
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: var(--primary-dark);
+        line-height: 1;
+    }
+
+    .gbk-stat__label {
+        font-size: 0.78rem;
+        color: var(--text-light);
+        font-weight: 500;
+    }
+
+    /* ---------- Table ---------- */
+    .gbk-table-wrap {
+        background: #fff;
+        border-radius: 18px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.07);
+        overflow: hidden;
+    }
+
+    .gbk-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.87rem;
+    }
+
+    .gbk-table thead th {
+        background: var(--primary);
+        color: #fff;
+        padding: 14px 16px;
+        text-align: left;
+        font-weight: 600;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+    }
+
+    .gbk-table tbody tr {
+        border-bottom: 1px solid #f0f0f0;
+        transition: background 0.15s;
+    }
+
+    .gbk-table tbody tr:last-child {
+        border: none;
+    }
+
+    .gbk-table tbody tr:hover {
+        background: #fafdf8;
+    }
+
+    .gbk-table td {
+        padding: 14px 16px;
+        vertical-align: middle;
+        color: var(--text-dark);
+    }
+
+    /* trip thumbnail */
+    .gbk-thumb {
+        width: 52px;
+        height: 42px;
+        border-radius: 8px;
+        object-fit: cover;
+        display: block;
+    }
+
+    .gbk-thumb-placeholder {
+        width: 52px;
+        height: 42px;
+        border-radius: 8px;
+        background: var(--bg-light);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-light);
+        font-size: 1.1rem;
+    }
+
+    /* status badge */
+    .gbk-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 12px;
+        border-radius: 50px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        white-space: nowrap;
+    }
+
+    .gbk-badge--pending {
+        background: #fef3c7;
+        color: #92400e;
+    }
+
+    .gbk-badge--confirmed {
+        background: #d1fae5;
+        color: #065f46;
+    }
+
+    .gbk-badge--cancelled {
+        background: #f3f4f6;
+        color: #6b7280;
+    }
+
+    /* action form */
+    .gbk-actions {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    /* empty state */
+    .gbk-empty {
+        text-align: center;
+        padding: 60px 20px;
+        color: var(--text-light);
+    }
+
+    .gbk-empty i {
+        font-size: 3rem;
+        opacity: 0.25;
+        display: block;
+        margin-bottom: 16px;
+        color: var(--primary);
+    }
+
+    .gbk-empty h3 {
+        font-family: var(--font-display);
+        font-size: 1.3rem;
+        color: var(--text-dark);
+        margin-bottom: 6px;
+    }
+
+    /* responsive */
+    @media (max-width: 768px) {
+        .gbk-table thead {
+            display: none;
+        }
+
+        .gbk-table tbody tr {
+            display: block;
+            padding: 14px;
+            border-radius: 14px;
+            margin-bottom: 12px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+        }
+
+        .gbk-table td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 0;
+            border: none;
+        }
+
+        .gbk-table td::before {
+            content: attr(data-label);
+            font-weight: 600;
+            font-size: 0.77rem;
+            color: var(--text-light);
+            flex-shrink: 0;
+        }
+    }
 </style>
 
 <!-- Hero -->
@@ -204,7 +366,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         <!-- Stats strip -->
         <?php
-        $confirmedCount  = count(array_filter($newBookings, fn($b) => $b['booking_status'] === 'confirmed'));
+        $confirmedCount = count(array_filter($newBookings, fn($b) => $b['booking_status'] === 'confirmed'));
         ?>
         <div class="gbk-stats">
             <div class="gbk-stat">
@@ -232,105 +394,113 @@ require_once __DIR__ . '/../includes/header.php';
 
         <!-- Bookings table -->
         <div class="gbk-table-wrap">
-        <?php if (empty($newBookings)): ?>
-            <div class="gbk-empty">
-                <i class="fas fa-ticket-alt"></i>
-                <h3>No bookings yet</h3>
-                <p>Tourist bookings for your trips will appear here.</p>
-            </div>
-        <?php else: ?>
-            <table class="gbk-table">
-                <thead>
-                    <tr>
-                        <th></th>
-                        <th>Trip</th>
-                        <th>Tourist</th>
-                        <th>Dates</th>
-                        <th>Seats</th>
-                        <th>Booked On</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php
-                $catIcons = [
-                    'Cultural'=>'fa-landmark','Adventure'=>'fa-mountain','Historical'=>'fa-chess-rook',
-                    'Nature'=>'fa-tree','Desert'=>'fa-sun','Entertainment'=>'fa-star',
-                ];
-                foreach ($newBookings as $b):
-                    $imgPath = __DIR__ . '/../uploads/trips/' . $b['image'];
-                    $imgUrl  = !empty($b['image']) && file_exists($imgPath)
-                                 ? $base . '/uploads/trips/' . htmlspecialchars($b['image'])
-                                 : null;
-                    $catIcon = $catIcons[$b['category']] ?? 'fa-route';
-                    $badgeClass = match($b['booking_status']) {
-                        'confirmed' => 'gbk-badge--confirmed',
-                        'cancelled' => 'gbk-badge--cancelled',
-                        default     => 'gbk-badge--pending',
-                    };
-                    $statusIcon = match($b['booking_status']) {
-                        'confirmed' => 'fa-check-circle',
-                        'cancelled' => 'fa-times-circle',
-                        default     => 'fa-clock',
-                    };
-                ?>
-                <tr>
-                    <td data-label="Image">
-                        <?php if ($imgUrl): ?>
-                            <img src="<?php echo $imgUrl; ?>" alt="<?php echo htmlspecialchars($b['trip_title']); ?>" class="gbk-thumb">
-                        <?php else: ?>
-                            <div class="gbk-thumb-placeholder"><i class="fas <?php echo $catIcon; ?>"></i></div>
-                        <?php endif; ?>
-                    </td>
-                    <td data-label="Trip">
-                        <strong><?php echo htmlspecialchars($b['trip_title']); ?></strong><br>
-                        <small style="color:var(--text-light);"><i class="fas fa-map-marker-alt"></i> <?php echo htmlspecialchars($b['location']); ?></small>
-                    </td>
-                    <td data-label="Tourist">
-                        <?php echo htmlspecialchars($b['tourist_name']); ?><br>
-                        <small style="color:var(--text-light);"><?php echo htmlspecialchars($b['tourist_email']); ?></small>
-                    </td>
-                    <td data-label="Dates">
-                        <?php echo date('d M Y', strtotime($b['start_date'])); ?><br>
-                        <small style="color:var(--text-light);">→ <?php echo date('d M Y', strtotime($b['end_date'])); ?></small>
-                    </td>
-                    <td data-label="Seats"><?php echo (int)$b['seats']; ?></td>
-                    <td data-label="Booked On"><?php echo date('d M Y', strtotime($b['booking_date'])); ?></td>
-                    <td data-label="Status">
-                        <span class="gbk-badge <?php echo $badgeClass; ?>">
-                            <i class="fas <?php echo $statusIcon; ?>"></i>
-                            <?php echo ucfirst($b['booking_status']); ?>
-                        </span>
-                    </td>
-                    <td data-label="Actions">
-                        <?php if ($b['booking_status'] === 'pending'): ?>
-                        <div class="gbk-actions">
-                            <form method="POST" style="display:inline;">
-                                <input type="hidden" name="booking_id" value="<?php echo (int)$b['booking_id']; ?>">
-                                <input type="hidden" name="new_status" value="confirmed">
-                                <button type="submit" class="btn btn-primary btn-sm">
-                                    <i class="fas fa-check"></i> Confirm
-                                </button>
-                            </form>
-                            <form method="POST" style="display:inline;"
-                                  onsubmit="return confirm('Cancel this booking?');">
-                                <input type="hidden" name="booking_id" value="<?php echo (int)$b['booking_id']; ?>">
-                                <input type="hidden" name="new_status" value="cancelled">
-                                <button type="submit" class="btn btn-danger btn-sm">
-                                    <i class="fas fa-times"></i> Cancel
-                                </button>
-                            </form>
-                        </div>
-                        <?php else: ?>
-                            <span style="color:var(--text-light);font-size:0.82rem;">—</span>
-                        <?php endif; ?>
-                    </td>
-                </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        <?php endif; ?>
+            <?php if (empty($newBookings)): ?>
+                <div class="gbk-empty">
+                    <i class="fas fa-ticket-alt"></i>
+                    <h3>No bookings yet</h3>
+                    <p>Tourist bookings for your trips will appear here.</p>
+                </div>
+            <?php else: ?>
+                <table class="gbk-table">
+                    <thead>
+                        <tr>
+                            <th></th>
+                            <th>Trip</th>
+                            <th>Tourist</th>
+                            <th>Dates</th>
+                            <th>Seats</th>
+                            <th>Booked On</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php
+                        $catIcons = [
+                            'Cultural' => 'fa-landmark',
+                            'Adventure' => 'fa-mountain',
+                            'Historical' => 'fa-chess-rook',
+                            'Nature' => 'fa-tree',
+                            'Desert' => 'fa-sun',
+                            'Entertainment' => 'fa-star',
+                        ];
+                        foreach ($newBookings as $b):
+                            $imgPath = __DIR__ . '/../uploads/trips/' . $b['image'];
+                            $imgUrl = !empty($b['image']) && file_exists($imgPath)
+                                ? $base . '/uploads/trips/' . htmlspecialchars($b['image'])
+                                : null;
+                            $catIcon = $catIcons[$b['category']] ?? 'fa-route';
+                            $badgeClass = match ($b['booking_status']) {
+                                'confirmed' => 'gbk-badge--confirmed',
+                                'cancelled' => 'gbk-badge--cancelled',
+                                default => 'gbk-badge--pending',
+                            };
+                            $statusIcon = match ($b['booking_status']) {
+                                'confirmed' => 'fa-check-circle',
+                                'cancelled' => 'fa-times-circle',
+                                default => 'fa-clock',
+                            };
+                            ?>
+                            <tr>
+                                <td data-label="Image">
+                                    <?php if ($imgUrl): ?>
+                                        <img src="<?php echo $imgUrl; ?>" alt="<?php echo htmlspecialchars($b['trip_title']); ?>"
+                                            class="gbk-thumb">
+                                    <?php else: ?>
+                                        <div class="gbk-thumb-placeholder"><i class="fas <?php echo $catIcon; ?>"></i></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td data-label="Trip">
+                                    <strong><?php echo htmlspecialchars($b['trip_title']); ?></strong><br>
+                                    <small style="color:var(--text-light);"><i class="fas fa-map-marker-alt"></i>
+                                        <?php echo htmlspecialchars($b['location']); ?></small>
+                                </td>
+                                <td data-label="Tourist">
+                                    <?php echo htmlspecialchars($b['tourist_name']); ?><br>
+                                    <small
+                                        style="color:var(--text-light);"><?php echo htmlspecialchars($b['tourist_email']); ?></small>
+                                </td>
+                                <td data-label="Dates">
+                                    <?php echo date('d M Y', strtotime($b['start_date'])); ?><br>
+                                    <small style="color:var(--text-light);">→
+                                        <?php echo date('d M Y', strtotime($b['end_date'])); ?></small>
+                                </td>
+                                <td data-label="Seats"><?php echo (int) $b['seats']; ?></td>
+                                <td data-label="Booked On"><?php echo date('d M Y', strtotime($b['booking_date'])); ?></td>
+                                <td data-label="Status">
+                                    <span class="gbk-badge <?php echo $badgeClass; ?>">
+                                        <i class="fas <?php echo $statusIcon; ?>"></i>
+                                        <?php echo ucfirst($b['booking_status']); ?>
+                                    </span>
+                                </td>
+                                <td data-label="Actions">
+                                    <?php if ($b['booking_status'] === 'pending'): ?>
+                                        <div class="gbk-actions">
+                                            <form method="POST" style="display:inline;">
+                                                <input type="hidden" name="booking_id" value="<?php echo (int) $b['booking_id']; ?>">
+                                                <input type="hidden" name="new_status" value="confirmed">
+                                                <button type="submit" class="btn btn-primary btn-sm">
+                                                    <i class="fas fa-check"></i> Confirm
+                                                </button>
+                                            </form>
+                                            <form method="POST" style="display:inline;"
+                                                onsubmit="return confirm('Cancel this booking?');">
+                                                <input type="hidden" name="booking_id" value="<?php echo (int) $b['booking_id']; ?>">
+                                                <input type="hidden" name="new_status" value="cancelled">
+                                                <button type="submit" class="btn btn-danger btn-sm">
+                                                    <i class="fas fa-times"></i> Cancel
+                                                </button>
+                                            </form>
+                                        </div>
+                                    <?php else: ?>
+                                        <span style="color:var(--text-light);font-size:0.82rem;">—</span>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            <?php endif; ?>
         </div>
 
     </div>

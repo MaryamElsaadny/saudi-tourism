@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('tourist');
 
@@ -31,9 +32,12 @@ $matchCats = $typeMap[$tripType] ?? [$tripType];
 // Build placeholders for IN(...)
 $inPlaceholders = implode(',', array_fill(0, count($matchCats), '?'));
 $stmt = $pdo->prepare(
-    "SELECT *, latitude, longitude FROM place
-     WHERE placeCategory IN ($inPlaceholders)
-     ORDER BY (placeLocation LIKE ?) DESC, avg_rating DESC
+    "SELECT placeID, placeTitle_en, placeTitle_ar, placeDesc_en, placeDesc_ar,
+            placeLocation_en, placeLocation_ar, placeCategory_en, placeCategory_ar,
+            placeImage, ticketPrice, duration_hours, avg_rating, latitude, longitude
+     FROM place
+     WHERE placeCategory_en IN ($inPlaceholders)
+     ORDER BY (placeLocation_en LIKE ?) DESC, avg_rating DESC
      LIMIT 18"
 );
 $stmt->execute(array_merge($matchCats, ['%' . $city . '%']));
@@ -41,19 +45,20 @@ $places = $stmt->fetchAll();
 
 // Fallback: destination-only search
 if (empty($places)) {
-    $stmt = $pdo->prepare("SELECT *, latitude, longitude FROM place WHERE placeLocation LIKE ? ORDER BY avg_rating DESC LIMIT 12");
+    $stmt = $pdo->prepare("SELECT placeID, placeTitle_en, placeTitle_ar, placeDesc_en, placeDesc_ar, placeLocation_en, placeLocation_ar, placeCategory_en, placeCategory_ar, placeImage, ticketPrice, duration_hours, avg_rating, latitude, longitude FROM place WHERE placeLocation_en LIKE ? ORDER BY avg_rating DESC LIMIT 12");
     $stmt->execute(['%' . $city . '%']);
     $places = $stmt->fetchAll();
 }
 
 // Final fallback: any 12 places
 if (empty($places)) {
-    $places = $pdo->query("SELECT *, latitude, longitude FROM place ORDER BY placeID DESC LIMIT 12")->fetchAll();
+    $places = $pdo->query("SELECT placeID, placeTitle_en, placeTitle_ar, placeDesc_en, placeDesc_ar, placeLocation_en, placeLocation_ar, placeCategory_en, placeCategory_ar, placeImage, ticketPrice, duration_hours, avg_rating, latitude, longitude FROM place ORDER BY placeID DESC LIMIT 12")->fetchAll();
 }
 
 // 3. Current plan items grouped by day
 $stmt = $pdo->prepare(
-    "SELECT tp.*, p.placeTitle, p.placeImage, p.placeLocation,
+    "SELECT tp.*, p.placeTitle_en, p.placeTitle_ar, p.placeImage,
+            p.placeLocation_en, p.placeLocation_ar,
             p.ticketPrice, p.duration_hours, p.avg_rating
      FROM tripplan tp
      LEFT JOIN place p ON tp.activityID = p.placeID
@@ -74,7 +79,7 @@ foreach ($planItemsRaw as $item) {
 // 3b. Fetch plan places with coordinates for mini-map
 try {
     $stmtCoords = $pdo->prepare(
-        "SELECT p.placeTitle, p.latitude, p.longitude, p.placeLocation
+        "SELECT p.placeTitle_en, p.placeTitle_ar, p.latitude, p.longitude, p.placeLocation_en, p.placeLocation_ar
          FROM tripplan tp
          JOIN place p ON tp.activityID = p.placeID
          WHERE tp.tripID = ? AND p.latitude IS NOT NULL AND p.longitude IS NOT NULL"
@@ -595,7 +600,7 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <!-- Page Banner -->
-<div class="page-banner" style="background-image: url('https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1600');">
+<div class="page-banner" style="background-image: url('<?php echo photoUrl("الرحلات2.jpeg"); ?>');">
     <h1>Plan Trip: <?php echo htmlspecialchars($trip['Destination']); ?></h1>
     <p><?php echo formatDate($trip['startDate']); ?> — <?php echo formatDate($trip['endDate']); ?> (<?php echo $totalDays; ?> Days)</p>
 </div>
@@ -615,7 +620,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <!-- Category filter bar -->
                 <?php
-                $allCats = $pdo->query("SELECT DISTINCT placeCategory FROM place WHERE placeCategory != '' ORDER BY placeCategory")->fetchAll(PDO::FETCH_COLUMN);
+                $allCats = $pdo->query("SELECT DISTINCT placeCategory_en FROM place WHERE placeCategory_en != '' ORDER BY placeCategory_en")->fetchAll(PDO::FETCH_COLUMN);
                 ?>
                 <div class="filter-bar">
                     <span class="filter-bar-label"><i class="fas fa-filter"></i> Filter:</span>
@@ -643,23 +648,23 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php else: ?>
                 <div class="place-grid" id="placeGrid">
                     <?php foreach ($places as $p): ?>
-                    <div class="place-card" id="place-<?php echo $p['placeID']; ?>" data-cat="<?php echo htmlspecialchars($p['placeCategory']); ?>">
+                    <div class="place-card" id="place-<?php echo $p['placeID']; ?>" data-cat="<?php echo htmlspecialchars($p['placeCategory_en'] ?? ''); ?>">
                         <div class="place-img-wrap">
                             <?php if (!empty($p['placeImage'])): ?>
                                 <img src="<?php echo $base; ?>/uploads/places/<?php echo htmlspecialchars($p['placeImage']); ?>"
-                                     alt="<?php echo htmlspecialchars($p['placeTitle']); ?>"
+                                     alt="<?php echo htmlspecialchars(translateField($p, 'placeTitle')); ?>"
                                      onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
                                 <div class="place-img-placeholder" style="display:none;"><i class="fas fa-map-marked-alt"></i></div>
                             <?php else: ?>
                                 <div class="place-img-placeholder"><i class="fas fa-map-marked-alt"></i></div>
                             <?php endif; ?>
-                            <div class="place-badge"><?php echo htmlspecialchars($p['placeCategory']); ?></div>
+                            <div class="place-badge"><?php echo htmlspecialchars(translateField($p, 'placeCategory')); ?></div>
                         </div>
                         <div class="place-body">
-                            <h3 class="place-name"><?php echo htmlspecialchars($p['placeTitle']); ?></h3>
+                            <h3 class="place-name"><?php echo htmlspecialchars(translateField($p, 'placeTitle')); ?></h3>
                             <div class="place-meta-row">
                                 <span><i class="fas fa-star" style="color:#f59e0b"></i> <?php echo number_format($p['avg_rating'] ?: 4.5, 1); ?></span>
-                                <span><i class="fas fa-map-marker-alt"></i> <?php echo htmlspecialchars($p['placeLocation']); ?></span>
+                                <span><i class="fas fa-map-marker-alt"></i> <?php echo htmlspecialchars(translateField($p, 'placeLocation')); ?></span>
                                 <span><i class="fas fa-tag"></i>
                                     <?php
                                     $price = trim($p['ticketPrice'] ?? '');
@@ -670,7 +675,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <span><i class="fas fa-clock"></i> <?php echo number_format($p['duration_hours'], 1); ?>h</span>
                                 <?php endif; ?>
                             </div>
-                            <p class="place-desc"><?php echo htmlspecialchars($p['placeDesc'] ?? ''); ?></p>
+                            <p class="place-desc"><?php echo htmlspecialchars(translateField($p, 'placeDesc') ?? ''); ?></p>
                             <div class="place-actions">
                                 <button class="btn-add-place" id="add-btn-<?php echo $p['placeID']; ?>"
                                         onclick="addPlaceToPlan(<?php echo $p['placeID']; ?>, this)">
@@ -736,8 +741,8 @@ require_once __DIR__ . '/../includes/header.php';
                                         <div class="plan-item-thumb-placeholder"><i class="fas fa-map-marker-alt"></i></div>
                                     <?php endif; ?>
                                     <div class="plan-item-info">
-                                        <h4><?php echo htmlspecialchars($item['placeTitle'] ?? 'Unknown Place'); ?></h4>
-                                        <p><?php echo htmlspecialchars($item['placeLocation'] ?? ''); ?></p>
+                                        <h4><?php echo htmlspecialchars(translateField($item, 'placeTitle') ?? 'Unknown Place'); ?></h4>
+                                        <p><?php echo htmlspecialchars(translateField($item, 'placeLocation') ?? ''); ?></p>
                                     </div>
                                     <button class="btn-remove" onclick="removePlace(<?php echo $item['planID']; ?>)" title="Remove">
                                         <i class="fas fa-times"></i>
@@ -749,16 +754,25 @@ require_once __DIR__ . '/../includes/header.php';
                         <?php endfor; ?>
 
                         <!-- Stats & submit -->
-                        <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--pt-border);">
-                            <button class="btn-submit-plan" id="submit-request-btn"
-                                    onclick="submitTripRequest()"
-                                    <?php echo count($planItemsRaw) === 0 ? 'disabled' : ''; ?>>
-                                <i class="fas fa-paper-plane"></i> Submit Trip Request
-                            </button>
-                            <p style="font-size:.74rem; color:#94a3b8; text-align:center; margin:8px 0 0;">
-                                Your guide will review and respond soon.
-                            </p>
-                        </div>
+                        <?php if (!empty($trip['guide_id'])): ?>
+                            <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--pt-border);">
+                                <button class="btn-submit-plan" id="submit-request-btn"
+                                        onclick="submitTripRequest()"
+                                        <?php echo count($planItemsRaw) === 0 ? 'disabled' : ''; ?>>
+                                    <i class="fas fa-paper-plane"></i> Submit Trip Request
+                                </button>
+                                <p style="font-size:.74rem; color:#94a3b8; text-align:center; margin:8px 0 0;">
+                                    Your guide will review and respond soon.
+                                </p>
+                            </div>
+                        <?php else: ?>
+                            <div style="margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--pt-border); text-align: center;">
+                                <p style="font-size:.85rem; color:#64748b; margin:0;">
+                                    <i class="fas fa-suitcase-rolling" style="font-size:1.2rem; display:block; margin-bottom:5px; color:#94a3b8;"></i>
+                                    Personal Trip Plan Saved
+                                </p>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
 

@@ -1,15 +1,20 @@
 <?php
 // =============================================
-// Admin: Add Trip – Smart Tourism KSA
+// Admin: Add Trip - Smart Tourism KSA
 // =============================================
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../includes/translations.php';
 requireRole('admin');
 
 $pageTitle = 'Add New Trip';
 
-// Fetch all active guides for dropdown
-$guides = $pdo->query("SELECT tourID, tourName FROM tourguide WHERE tourState = 'active' ORDER BY tourName ASC")->fetchAll();
+// Fetch guides + regions for dropdowns
+$guides  = $pdo->query("SELECT tourID, tourName FROM tourguide WHERE tourState = 'active' ORDER BY tourName ASC")->fetchAll();
+try {
+    $regions = $pdo->query("SELECT id, name FROM regions ORDER BY name")->fetchAll();
+    $dbCats  = $pdo->query("SELECT id, name FROM categories ORDER BY name")->fetchAll();
+} catch (Throwable $e) { $regions = []; $dbCats = []; }
 
 // ---- Handle Form Submit ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -17,9 +22,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect(baseUrl() . '/admin/add-trip.php');
     }
 
-    $title       = getPost('title');
-    $description = getPost('description');
-    $location    = getPost('location');
+    $titleEn     = getPost('title_en');
+    $titleAr     = getPost('title_ar');
+    $descEn      = getPost('description_en');
+    $descAr      = getPost('description_ar');
+    $cityId      = (int)getPost('city_id') ?: null;
+    // Resolve city name for legacy 'location' column
+    $location    = '';
+    if ($cityId) {
+        $cRow = $pdo->prepare("SELECT name FROM cities WHERE id=? LIMIT 1");
+        $cRow->execute([$cityId]);
+        $location = $cRow->fetchColumn() ?: '';
+    }
     $category    = getPost('category');
     $price       = (float)getPost('price', '0');
     $startDate   = getPost('start_date');
@@ -43,12 +57,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $pdo->prepare("
-        INSERT INTO trips (title, description, location, image, category, price,
+        INSERT INTO trips (title, title_en, title_ar,
+                           description, description_en, description_ar,
+                           location, image, category, price,
                            start_date, end_date, max_participants, current_participants,
-                           guide_id, latitude, longitude, status, status_moderation, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'upcoming', 'approved', NOW(), NOW())
-    ")->execute([$title, $description, $location, $imageName, $category, $price,
-                 $startDate, $endDate, $maxPart, $guideId, $lat, $lng]);
+                           guide_id, latitude, longitude, city_id, status, status_moderation, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'upcoming', 'approved', NOW(), NOW())
+    ")->execute([$titleEn, $titleEn, $titleAr,
+                 $descEn, $descEn, $descAr,
+                 $location, $imageName, $category, $price,
+                 $startDate, $endDate, $maxPart, $guideId, $lat, $lng, $cityId]);
 
     setFlash('success', 'Trip created successfully!');
     redirect(baseUrl() . '/admin/manage-trips.php');
@@ -97,30 +115,46 @@ require_once __DIR__ . '/../includes/header.php';
             <input type="hidden" id="latitude"  name="latitude"  value="">
             <input type="hidden" id="longitude" name="longitude" value="">
 
-            <!-- Row 1: Title + Location -->
+            <!-- Row 1: Title EN + AR -->
             <div class="form-row">
-                <div class="form-group">
-                    <label for="title"><i class="fas fa-heading"></i> Trip Title *</label>
-                    <input type="text" id="title" name="title" class="form-control" placeholder="e.g. AlUla Desert Expedition" required>
+                <div class="form-group" style="flex:1">
+                    <label for="title_en"><i class="fas fa-heading"></i> Trip Title (English) *</label>
+                    <input type="text" id="title_en" name="title_en" class="form-control" placeholder="e.g. AlUla Desert Expedition" required>
                 </div>
-                <div class="form-group">
-                    <label for="location"><i class="fas fa-map-marker-alt"></i> Location *</label>
-                    <input type="text" id="location" name="location" class="form-control" placeholder="e.g. Riyadh" required>
+                <div class="form-group" style="flex:1">
+                    <label for="title_ar"><i class="fas fa-language"></i> Trip Title (Arabic)</label>
+                    <input type="text" id="title_ar" name="title_ar" class="form-control" dir="rtl" placeholder="عنوان الرحلة بالعربية">
                 </div>
             </div>
 
-            <!-- Row 2: Category + Guide -->
+            <!-- Row 2: Region → City (AJAX cascade) -->
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="region_id"><i class="fas fa-globe-asia"></i> Region *</label>
+                    <select id="region_id" class="form-control" required>
+                        <option value="">-- Select Region --</option>
+                        <?php foreach($regions as $rgn): ?>
+                        <option value="<?php echo $rgn['id']; ?>"><?php echo htmlspecialchars($rgn['name']); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="city_id"><i class="fas fa-city"></i> City *</label>
+                    <select id="city_id" name="city_id" class="form-control" required>
+                        <option value="">-- Select Region first --</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Row 3: Category + Guide -->
             <div class="form-row">
                 <div class="form-group">
                     <label for="category"><i class="fas fa-tag"></i> Category *</label>
                     <select id="category" name="category" class="form-control" required>
                         <option value="">-- Select Category --</option>
-                        <option value="Cultural">Cultural</option>
-                        <option value="Adventure">Adventure</option>
-                        <option value="Historical">Historical</option>
-                        <option value="Nature">Nature</option>
-                        <option value="Desert">Desert</option>
-                        <option value="Entertainment">Entertainment</option>
+                        <?php foreach(getAllCategories() as $cat): ?>
+                        <option value="<?php echo $cat['key']; ?>"><?php echo htmlspecialchars($cat['label']); ?></option>
+                        <?php endforeach; ?>
                     </select>
                 </div>
                 <div class="form-group">
@@ -165,10 +199,16 @@ require_once __DIR__ . '/../includes/header.php';
                 <img id="img-preview" src="" alt="Preview" style="display:none; width:200px; height:130px; object-fit:cover; border-radius:10px; margin-top:10px;">
             </div>
 
-            <!-- Description -->
-            <div class="form-group">
-                <label for="description"><i class="fas fa-align-left"></i> Description</label>
-                <textarea id="description" name="description" class="form-control" rows="5" placeholder="Describe what participants will experience on this trip..."></textarea>
+            <!-- Description EN + AR -->
+            <div class="form-row">
+                <div class="form-group" style="flex:1">
+                    <label for="description_en"><i class="fas fa-align-left"></i> Description (English)</label>
+                    <textarea id="description_en" name="description_en" class="form-control" rows="5" placeholder="Describe what participants will experience on this trip..."></textarea>
+                </div>
+                <div class="form-group" style="flex:1">
+                    <label for="description_ar"><i class="fas fa-language"></i> Description (Arabic)</label>
+                    <textarea id="description_ar" name="description_ar" class="form-control" dir="rtl" rows="5" placeholder="صف تجربة الرحلة بالعربية..."></textarea>
+                </div>
             </div>
 
             <!-- ============================================================
@@ -235,6 +275,43 @@ require_once __DIR__ . '/../includes/header.php';
         </form>
     </div>
 </section>
+
+<!-- AJAX Cascade Script -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const regionSelect = document.getElementById('region_id');
+    const citySelect = document.getElementById('city_id');
+
+    if (regionSelect && citySelect) {
+        regionSelect.addEventListener('change', function() {
+            const regionId = this.value;
+            citySelect.innerHTML = '<option value="">Loading cities...</option>';
+
+            if (!regionId) {
+                citySelect.innerHTML = '<option value="">-- Select Region first --</option>';
+                return;
+            }
+
+            fetch('<?php echo $base; ?>/api/cities.php?region_id=' + regionId)
+                .then(response => response.json())
+                .then(data => {
+                    citySelect.innerHTML = '<option value="">-- Select City --</option>';
+                    if (data.status === 'ok' && data.data.length > 0) {
+                        data.data.forEach(city => {
+                            citySelect.innerHTML += `<option value="${city.id}">${city.name}</option>`;
+                        });
+                    } else {
+                        citySelect.innerHTML = '<option value="">No cities found in this region</option>';
+                    }
+                })
+                .catch(err => {
+                    console.error('Error fetching cities:', err);
+                    citySelect.innerHTML = '<option value="">Error loading cities</option>';
+                });
+        });
+    }
+});
+</script>
 
 <!-- Image preview script -->
 <script>

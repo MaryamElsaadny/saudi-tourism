@@ -14,27 +14,19 @@ if (isset($_GET['status_update'])) {
     
     if (in_array($newStatus, $allowed)) {
         $notes = getGet('notes');
-        $stmt = $pdo->prepare("UPDATE privatetrip SET status = ?, guide_notes = ? WHERE tripID = ? AND (guide_id = ? OR guide_id IS NULL)");
+        $stmt = $pdo->prepare("UPDATE privatetrip SET status = ?, guide_notes = ? WHERE tripID = ? AND guide_id = ?");
         $stmt->execute([$newStatus, $notes, $tripID, $guideID]);
         setFlash('success', 'Trip request updated to: ' . ucfirst($newStatus));
     }
     redirect(baseUrl() . '/guide/requests.php');
 }
 
-// 2. Fetch General Tour Requests (Old system)
-$genRequests = $pdo->prepare("SELECT r.*, t.touristName, t.touristEmail, t.touristPhoto 
-                              FROM requesttour r 
-                              JOIN tourist t ON r.touristID = t.touristID 
-                              WHERE r.guideID = ? ORDER BY r.requestDate DESC");
-$genRequests->execute([$guideID]);
-$genRequests = $genRequests->fetchAll();
-
-// 3. Fetch Private Trip Requests (New system)
-// Show trips specifically assigned to this guide OR auto-assigned (NULL) matching their profile
+// 2. Fetch Private Trip Requests
+// Show trips strictly assigned to this guide
 $privRequests = $pdo->prepare("SELECT pt.*, t.touristName, t.touristEmail, t.touristPhoto 
                                FROM privatetrip pt 
                                JOIN tourist t ON pt.touristID = t.touristID 
-                               WHERE (pt.guide_id = ? OR pt.guide_id IS NULL) 
+                               WHERE pt.guide_id = ? 
                                AND pt.status IN ('pending', 'accepted', 'rejected', 'modified')
                                ORDER BY (pt.status = 'pending') DESC, pt.created_at DESC");
 $privRequests->execute([$guideID]);
@@ -162,19 +154,14 @@ require_once __DIR__ . '/../includes/header.php';
     }
 </style>
 
-<div class="page-banner" style="background-image: url('https://images.unsplash.com/photo-1578895101408-1a36b834405b?w=1600');">
+<div class="page-banner" style="background-image: url('<?php echo photoUrl("تور ريكويست.jpeg"); ?>');">
     <h1>Tour Requests</h1>
 </div>
 
 <div class="section">
     <div class="container">
         
-        <div class="request-tabs">
-            <div class="tab-btn active" onclick="switchRequestTab('private')">Private Trips <span class="badge badge-success"><?php echo count($privRequests); ?></span></div>
-            <div class="tab-btn" onclick="switchRequestTab('general')">General Requests <span class="badge badge-info"><?php echo count($genRequests); ?></span></div>
-        </div>
-
-        <!-- NEW: Private Trip Requests -->
+        <!-- Private Trip Requests -->
         <div id="private-requests-container">
             <?php foreach ($privRequests as $trip): ?>
             <div class="request-card-rich">
@@ -282,35 +269,7 @@ require_once __DIR__ . '/../includes/header.php';
             <?php endif; ?>
         </div>
 
-        <!-- General Requests (Old system) -->
-        <div id="general-requests-container" style="display:none;">
-            <?php foreach ($genRequests as $r): ?>
-            <div class="card" style="padding:20px; margin-bottom:15px; border-radius: 15px;">
-                <div class="d-flex justify-between align-center" style="flex-wrap:wrap; gap:15px;">
-                    <div style="display:flex; align-items:center; gap:15px;">
-                        <?php if ($r['touristPhoto']): ?>
-                            <img src="<?php echo $base; ?>/uploads/profiles/<?php echo $r['touristPhoto']; ?>" style="width:50px;height:50px;border-radius:50%;object-fit:cover;" alt="">
-                        <?php else: ?>
-                            <div style="width:50px;height:50px;border-radius:50%;background:var(--bg-light);display:flex;align-items:center;justify-content:center;color:var(--primary);"><i class="fas fa-user"></i></div>
-                        <?php endif; ?>
-                        <div>
-                            <h4><?php echo htmlspecialchars($r['touristName']); ?></h4>
-                            <p style="font-size:0.85rem; color:var(--text-light);"><?php echo htmlspecialchars($r['touristEmail']); ?></p>
-                            <p style="font-size:0.82rem; color:var(--text-light);"><i class="fas fa-calendar"></i> Requested on: <?php echo formatDate($r['requestDate']); ?></p>
-                        </div>
-                    </div>
-                    <div>
-                        <?php if ($r['requestState'] === 'wait'): ?>
-                            <a href="?accept=<?php echo $r['requestID']; ?>" class="btn btn-primary btn-sm"><i class="fas fa-check"></i> Accept</a>
-                            <a href="?reject=<?php echo $r['requestID']; ?>" class="btn btn-danger btn-sm"><i class="fas fa-times"></i> Reject</a>
-                        <?php else: ?>
-                            <span class="badge <?php echo $r['requestState'] === 'accepted' ? 'badge-success' : 'badge-danger'; ?>"><?php echo ucfirst($r['requestState']); ?></span>
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </div>
-            <?php endforeach; ?>
-        </div>
+
 
     </div>
 </div>
@@ -333,18 +292,7 @@ require_once __DIR__ . '/../includes/header.php';
 </div>
 
 <script>
-    function switchRequestTab(tab) {
-        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-        if(tab === 'private') {
-            document.querySelector('.tab-btn:first-child').classList.add('active');
-            document.getElementById('private-requests-container').style.display = 'block';
-            document.getElementById('general-requests-container').style.display = 'none';
-        } else {
-            document.querySelector('.tab-btn:nth-child(2)').classList.add('active');
-            document.getElementById('private-requests-container').style.display = 'none';
-            document.getElementById('general-requests-container').style.display = 'block';
-        }
-    }
+
 
     function openModifyModal(id) {
         document.getElementById('modify-trip-id').value = id;

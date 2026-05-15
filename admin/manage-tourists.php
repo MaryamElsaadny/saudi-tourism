@@ -1,16 +1,17 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('admin');
 
-$pageTitle = 'Manage Tourists';
+$pageTitle = t('admin_manage_tourists');
 
 // Handle delete
 if (isset($_GET['delete'])) {
     $id = intval($_GET['delete']);
     $stmt = $pdo->prepare("DELETE FROM tourist WHERE touristID = ?");
     $stmt->execute([$id]);
-    setFlash('success', 'Tourist deleted successfully.');
+    setFlash('success', t('admin_tourists_deleted_flash'));
     redirect(baseUrl() . '/admin/manage-tourists.php');
 }
 
@@ -19,15 +20,15 @@ $tourists = $pdo->query("SELECT * FROM tourist ORDER BY touristID DESC")->fetchA
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="page-banner" style="background-image: url('https://images.unsplash.com/photo-1586724237569-f3d0c1dee8c6?w=1200');">
-    <h1>Manage Tourists</h1>
+<div class="page-banner" style="background-image: url('<?php echo photoUrl("مانج التوريست.png"); ?>');">
+    <h1><?php echo t('admin_manage_tourists'); ?></h1>
 </div>
 
 <section class="section">
     <div class="container">
         <div class="d-flex justify-between align-center mb-30">
-            <a href="<?php echo $base; ?>/admin/index.php" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
-            <span style="color:var(--text-light);"><?php echo count($tourists); ?> tourists total</span>
+            <a href="<?php echo $base; ?>/admin/index.php" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> <?php echo t('admin_back_dashboard'); ?></a>
+            <span style="color:var(--text-light);"><?php echo count($tourists); ?> <?php echo t('admin_tourists_total'); ?></span>
         </div>
 
         <div class="grid-3">
@@ -42,7 +43,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <p class="user-info"><i class="fas fa-globe"></i> <?php echo htmlspecialchars($t['Nationality'] ?? 'N/A'); ?></p>
                 <p class="user-info"><i class="fas fa-envelope"></i> <?php echo htmlspecialchars($t['touristEmail']); ?></p>
                 <div class="btn-group" style="justify-content:center; margin-top:12px;">
-                    <a href="?delete=<?php echo $t['touristID']; ?>" class="btn btn-danger btn-sm" data-confirm="Are you sure you want to delete this tourist?"><i class="fas fa-trash"></i> Delete</a>
+                    <a href="?delete=<?php echo $t['touristID']; ?>" class="btn btn-danger btn-sm" data-confirm="<?php echo htmlspecialchars(t('admin_tourists_delete_confirm')); ?>"><i class="fas fa-trash"></i> <?php echo t('admin_delete'); ?></a>
                 </div>
             </div>
             <?php endforeach; ?>
@@ -51,7 +52,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php if (empty($tourists)): ?>
         <div class="empty-state">
             <i class="fas fa-users"></i>
-            <p>No tourists registered yet.</p>
+            <p><?php echo t('admin_tourists_empty'); ?></p>
         </div>
         <?php endif; ?>
     </div>

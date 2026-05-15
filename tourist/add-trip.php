@@ -303,7 +303,7 @@ require_once __DIR__ . '/../includes/header.php';
     .noUi-handle:before, .noUi-handle:after { display: none; }
 </style>
 
-<div class="page-banner" style="background-image: url('https://images.unsplash.com/photo-1590850239077-809741fbd63c?w=1600'); height: 300px;">
+<div class="page-banner" style="background-image: url('<?php echo photoUrl("الرحلات2.jpeg"); ?>'); height: 300px;">
     <h1><?php echo $editMode ? 'Edit Your Private Trip' : 'Plan Your Smart Trip'; ?></h1>
 </div>
 
