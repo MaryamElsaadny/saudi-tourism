@@ -96,6 +96,43 @@ function sqlLocalizedCol(PDO $pdo, string $table, string $field, ?string $alias 
     return sqlLocalizedExpr($pdo, $table, $field, $alias, $lang) . ' AS ' . $as;
 }
 
+/** Font Awesome icon for a trip row category (uses category_en / legacy category). */
+function tripCategoryIcon(array $row): string
+{
+    static $icons = [
+        'Cultural' => 'fa-landmark', 'cultural' => 'fa-landmark',
+        'Adventure' => 'fa-mountain', 'adventure' => 'fa-mountain',
+        'Historical' => 'fa-chess-rook', 'historical' => 'fa-chess-rook',
+        'Nature' => 'fa-tree', 'natural' => 'fa-tree',
+        'Desert' => 'fa-sun', 'desert' => 'fa-sun',
+        'Entertainment' => 'fa-star', 'entertainment' => 'fa-star',
+        'Heritage' => 'fa-landmark', 'heritage' => 'fa-landmark',
+        'Marine' => 'fa-water', 'marine' => 'fa-water',
+    ];
+    $key = (string) ($row['category_en'] ?? $row['category'] ?? '');
+    if ($key !== '' && isset($icons[$key])) {
+        return $icons[$key];
+    }
+    $norm = ucfirst(strtolower($key));
+    return $icons[$norm] ?? 'fa-route';
+}
+
+/** Localized label for private-trip request status. */
+function guideRequestStatusLabel(string $status): string
+{
+    $key = 'guide_request_status_' . strtolower($status);
+    $label = t($key);
+    return ($label !== $key) ? $label : ucfirst($status);
+}
+
+/** Localized label for booking status. */
+function guideBookingStatusLabel(string $status): string
+{
+    $key = 'guide_booking_status_' . strtolower($status);
+    $label = t($key);
+    return ($label !== $key) ? $label : ucfirst($status);
+}
+
 /** Column on privatetrip that stores assigned guide (guide_id or guideID). */
 function privateTripGuideColumn(PDO $pdo): string
 {

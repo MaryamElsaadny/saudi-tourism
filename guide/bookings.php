@@ -6,6 +6,7 @@
 // Smart Tourism KSA
 // =============================================
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('guide');
 
@@ -29,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['booking_id'], $_POST[
         ");
         $upd->execute([$newStatus, $bookingID, $guideID]);
         if ($upd->rowCount() > 0) {
-            setFlash('success', sprintf(t('guide_bookings_updated'), ucfirst($newStatus)));
+            setFlash('success', sprintf(t('guide_bookings_updated'), guideBookingStatusLabel($newStatus)));
         }
     }
     redirect(baseUrl() . '/guide/bookings.php');
@@ -364,7 +365,7 @@ require_once __DIR__ . '/../includes/header.php';
         <!-- Back -->
         <div class="mb-30">
             <a href="<?php echo $base; ?>/guide/index.php" class="btn btn-outline btn-sm">
-                <i class="fas fa-arrow-left"></i> Dashboard
+                <i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('dash_back'); ?>
             </a>
         </div>
 
@@ -403,39 +404,33 @@ require_once __DIR__ . '/../includes/header.php';
             <?php if (empty($newBookings)): ?>
                 <div class="gbk-empty">
                     <i class="fas fa-ticket-alt"></i>
-                    <h3>No bookings yet</h3>
-                    <p>Tourist bookings for your trips will appear here.</p>
+                    <h3><?php echo t('guide_bookings_empty_title'); ?></h3>
+                    <p><?php echo t('guide_bookings_empty_sub'); ?></p>
                 </div>
             <?php else: ?>
                 <table class="gbk-table">
                     <thead>
                         <tr>
                             <th></th>
-                            <th>Trip</th>
-                            <th>Tourist</th>
-                            <th>Dates</th>
-                            <th>Seats</th>
-                            <th>Booked On</th>
-                            <th>Status</th>
-                            <th>Actions</th>
+                            <th><?php echo t('guide_bookings_col_trip'); ?></th>
+                            <th><?php echo t('guide_bookings_col_tourist'); ?></th>
+                            <th><?php echo t('guide_bookings_col_dates'); ?></th>
+                            <th><?php echo t('guide_bookings_col_seats'); ?></th>
+                            <th><?php echo t('guide_bookings_col_booked'); ?></th>
+                            <th><?php echo t('guide_bookings_col_status'); ?></th>
+                            <th><?php echo t('guide_bookings_col_actions'); ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php
-                        $catIcons = [
-                            'Cultural' => 'fa-landmark',
-                            'Adventure' => 'fa-mountain',
-                            'Historical' => 'fa-chess-rook',
-                            'Nature' => 'fa-tree',
-                            'Desert' => 'fa-sun',
-                            'Entertainment' => 'fa-star',
-                        ];
                         foreach ($newBookings as $b):
                             $imgPath = __DIR__ . '/../uploads/trips/' . $b['image'];
                             $imgUrl = !empty($b['image']) && file_exists($imgPath)
                                 ? $base . '/uploads/trips/' . htmlspecialchars($b['image'])
                                 : null;
-                            $catIcon = $catIcons[$b['category']] ?? 'fa-route';
+                            $catIcon = tripCategoryIcon($b);
+                            $tripTitle = !empty($b['trip_title']) ? $b['trip_title'] : translateField($b, 'title');
+                            $tripLoc = !empty($b['location']) ? $b['location'] : translateField($b, 'location');
                             $badgeClass = match ($b['booking_status']) {
                                 'confirmed' => 'gbk-badge--confirmed',
                                 'cancelled' => 'gbk-badge--cancelled',
@@ -450,16 +445,16 @@ require_once __DIR__ . '/../includes/header.php';
                             <tr>
                                 <td data-label="Image">
                                     <?php if ($imgUrl): ?>
-                                        <img src="<?php echo $imgUrl; ?>" alt="<?php echo htmlspecialchars($b['trip_title']); ?>"
+                                        <img src="<?php echo $imgUrl; ?>" alt="<?php echo htmlspecialchars($tripTitle); ?>"
                                             class="gbk-thumb">
                                     <?php else: ?>
                                         <div class="gbk-thumb-placeholder"><i class="fas <?php echo $catIcon; ?>"></i></div>
                                     <?php endif; ?>
                                 </td>
                                 <td data-label="Trip">
-                                    <strong><?php echo htmlspecialchars($b['trip_title']); ?></strong><br>
+                                    <strong><?php echo htmlspecialchars($tripTitle); ?></strong><br>
                                     <small style="color:var(--text-light);"><i class="fas fa-map-marker-alt"></i>
-                                        <?php echo htmlspecialchars($b['location']); ?></small>
+                                        <?php echo htmlspecialchars($tripLoc); ?></small>
                                 </td>
                                 <td data-label="Tourist">
                                     <?php echo htmlspecialchars($b['tourist_name']); ?><br>
@@ -476,7 +471,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <td data-label="Status">
                                     <span class="gbk-badge <?php echo $badgeClass; ?>">
                                         <i class="fas <?php echo $statusIcon; ?>"></i>
-                                        <?php echo ucfirst($b['booking_status']); ?>
+                                        <?php echo htmlspecialchars(guideBookingStatusLabel($b['booking_status'])); ?>
                                     </span>
                                 </td>
                                 <td data-label="Actions">
@@ -486,15 +481,15 @@ require_once __DIR__ . '/../includes/header.php';
                                                 <input type="hidden" name="booking_id" value="<?php echo (int) $b['booking_id']; ?>">
                                                 <input type="hidden" name="new_status" value="confirmed">
                                                 <button type="submit" class="btn btn-primary btn-sm">
-                                                    <i class="fas fa-check"></i> Confirm
+                                                    <i class="fas fa-check"></i> <?php echo t('guide_bookings_confirm'); ?>
                                                 </button>
                                             </form>
                                             <form method="POST" style="display:inline;"
-                                                onsubmit="return confirm('Cancel this booking?');">
+                                                onsubmit="return confirm(<?php echo json_encode(t('guide_bookings_cancel_confirm')); ?>);">
                                                 <input type="hidden" name="booking_id" value="<?php echo (int) $b['booking_id']; ?>">
                                                 <input type="hidden" name="new_status" value="cancelled">
                                                 <button type="submit" class="btn btn-danger btn-sm">
-                                                    <i class="fas fa-times"></i> Cancel
+                                                    <i class="fas fa-times"></i> <?php echo t('guide_bookings_cancel'); ?>
                                                 </button>
                                             </form>
                                         </div>

@@ -1,9 +1,10 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('guide');
 
-$pageTitle = 'Chat with Tourists';
+$pageTitle = t('chat_guide_title');
 $guideID         = (int)getUserId();
 $activeTouristID = isset($_GET['tourist']) ? (int)$_GET['tourist'] : 0;
 
@@ -110,34 +111,34 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <div class="page-banner" style="background-image:url('<?php echo photoUrl("شات الجايد.jpeg"); ?>');background-size:cover;background-position:center;">
-    <h1>Chat with Tourists</h1>
+    <h1><?php echo t('chat_guide_title'); ?></h1>
 </div>
 
 <section class="section" style="background:var(--bg-light);padding-bottom:40px;">
 <div class="container">
-    <a href="<?php echo $base; ?>/guide/index.php" class="btn btn-outline" style="margin-bottom:16px;display:inline-flex;align-items:center;gap:8px;font-size:.88rem;"><i class="fas fa-arrow-left"></i> Dashboard</a>
+    <a href="<?php echo $base; ?>/guide/index.php" class="btn btn-outline" style="margin-bottom:16px;display:inline-flex;align-items:center;gap:8px;font-size:.88rem;"><i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('dash_back'); ?></a>
 
     <div class="chat-page">
 
         <!-- ===== SIDEBAR ===== -->
         <div class="chat-sidebar">
             <div class="sidebar-search">
-                <input type="text" id="sidebarSearch" placeholder="Search tourists..." oninput="filterSidebar(this.value)">
+                <input type="text" id="sidebarSearch" placeholder="<?php echo htmlspecialchars(t('chat_search_tourists')); ?>" oninput="filterSidebar(this.value)">
             </div>
             <div class="sidebar-scroll" id="sidebarScroll">
 
                 <!-- Active Conversations -->
                 <?php if (!empty($conversations)): ?>
-                <div class="sidebar-section-label">💬 Conversations</div>
+                <div class="sidebar-section-label">💬 <?php echo t('chat_conversations'); ?></div>
                 <?php foreach ($conversations as $c):
                     $isActive = $c['touristID'] == $activeTouristID;
                 ?>
                 <a href="?tourist=<?php echo $c['touristID']; ?>" class="conv-item<?php echo $isActive?' active':''; ?>" data-name="<?php echo htmlspecialchars(strtolower($c['touristName'])); ?>">
                     <div class="conv-avatar-wrap">
                         <?php if (!empty($c['touristPhoto'])): ?>
-                        <img src="<?php echo $base; ?>/uploads/profiles/<?php echo htmlspecialchars($c['touristPhoto']); ?>" class="conv-avatar" alt="" title="View profile" onclick="event.preventDefault();event.stopPropagation();openTouristModal(<?php echo $c['touristID']; ?>);">
+                        <img src="<?php echo $base; ?>/uploads/profiles/<?php echo htmlspecialchars($c['touristPhoto']); ?>" class="conv-avatar" alt="" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>" onclick="event.preventDefault();event.stopPropagation();openTouristModal(<?php echo $c['touristID']; ?>);">
                         <?php else: ?>
-                        <div class="conv-avatar-placeholder" title="View profile" onclick="event.preventDefault();event.stopPropagation();openTouristModal(<?php echo $c['touristID']; ?>);"><i class="fas fa-user"></i></div>
+                        <div class="conv-avatar-placeholder" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>" onclick="event.preventDefault();event.stopPropagation();openTouristModal(<?php echo $c['touristID']; ?>);"><i class="fas fa-user"></i></div>
                         <?php endif; ?>
                         <span class="offline-dot"></span>
                     </div>
@@ -152,24 +153,24 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php endforeach; endif; ?>
 
                 <!-- Discover Tourists -->
-                <div class="sidebar-section-label">🧭 Discover Tourists</div>
+                <div class="sidebar-section-label">🧭 <?php echo t('chat_discover_tourists'); ?></div>
                 <?php foreach ($allTourists as $t):
                     if (in_array($t['touristID'], $chatTouristIDs)) continue; // skip already in conversations
                 ?>
                 <div class="disc-item" data-name="<?php echo htmlspecialchars(strtolower($t['touristName'])); ?>">
                     <div class="conv-avatar-wrap">
                         <?php if (!empty($t['touristPhoto'])): ?>
-                        <img src="<?php echo $base; ?>/uploads/profiles/<?php echo htmlspecialchars($t['touristPhoto']); ?>" class="conv-avatar" style="cursor:pointer;" alt="" title="View profile" onclick="openTouristModal(<?php echo $t['touristID']; ?>);">
+                        <img src="<?php echo $base; ?>/uploads/profiles/<?php echo htmlspecialchars($t['touristPhoto']); ?>" class="conv-avatar" style="cursor:pointer;" alt="" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>" onclick="openTouristModal(<?php echo $t['touristID']; ?>);">
                         <?php else: ?>
-                        <div class="conv-avatar-placeholder" style="cursor:pointer;" title="View profile" onclick="openTouristModal(<?php echo $t['touristID']; ?>);"><i class="fas fa-user"></i></div>
+                        <div class="conv-avatar-placeholder" style="cursor:pointer;" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>" onclick="openTouristModal(<?php echo $t['touristID']; ?>);"><i class="fas fa-user"></i></div>
                         <?php endif; ?>
                         <span class="offline-dot"></span>
                     </div>
                     <div class="conv-info">
                         <div class="conv-name"><?php echo htmlspecialchars($t['touristName']); ?></div>
-                        <div class="conv-last" style="color:#94a3b8;">Tourist</div>
+                        <div class="conv-last" style="color:#94a3b8;"><?php echo t('chat_role_tourist'); ?></div>
                     </div>
-                    <a href="?tourist=<?php echo $t['touristID']; ?>" class="disc-start-btn"><i class="fas fa-comment" style="margin-right:3px;"></i>Chat</a>
+                    <a href="?tourist=<?php echo $t['touristID']; ?>" class="disc-start-btn"><i class="fas fa-comment" style="margin-right:3px;"></i><?php echo t('chat_start'); ?></a>
                 </div>
                 <?php endforeach; ?>
 
@@ -183,7 +184,7 @@ require_once __DIR__ . '/../includes/header.php';
         ?>
             <!-- Header bar -->
             <div class="chat-header-bar">
-                <div class="chat-header-avatar-wrap" onclick="openTouristModal(<?php echo $activeTouristID; ?>);" title="View profile" style="cursor:pointer;">
+                <div class="chat-header-avatar-wrap" onclick="openTouristModal(<?php echo $activeTouristID; ?>);" title="<?php echo htmlspecialchars(t('chat_view_profile')); ?>" style="cursor:pointer;">
                     <?php if ($avatarUrl): ?>
                     <img src="<?php echo $avatarUrl; ?>" class="chat-header-avatar" alt="">
                     <?php else: ?>
@@ -192,10 +193,10 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div>
                     <div style="font-weight:700;font-size:1rem;color:#1a202c;"><?php echo htmlspecialchars($activeTourist['touristName']); ?></div>
-                    <div style="font-size:.78rem;color:#94a3b8;margin-top:1px;">Tourist</div>
+                    <div style="font-size:.78rem;color:#94a3b8;margin-top:1px;"><?php echo t('chat_role_tourist'); ?></div>
                 </div>
-                <button onclick="openTouristModal(<?php echo $activeTouristID; ?>)" style="margin-left:auto;background:linear-gradient(135deg,var(--primary),#2e7d4f);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:.82rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;"><i class="fas fa-star"></i> Rate Tourist</button>
-                <a href="<?php echo $base; ?>/guide/chat.php" style="margin-left:10px;color:#64748b;text-decoration:none;font-size:.85rem;display:flex;align-items:center;gap:4px;"><i class="fas fa-arrow-left"></i> Back</a>
+                <button onclick="openTouristModal(<?php echo $activeTouristID; ?>)" style="margin-left:auto;background:linear-gradient(135deg,var(--primary),#2e7d4f);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:.82rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:6px;"><i class="fas fa-star"></i> <?php echo t('chat_rate_tourist'); ?></button>
+                <a href="<?php echo $base; ?>/guide/chat.php" style="margin-left:10px;color:#64748b;text-decoration:none;font-size:.85rem;display:flex;align-items:center;gap:4px;"><i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('chat_back'); ?></a>
             </div>
 
             <!-- Messages body -->
@@ -203,7 +204,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <?php if (empty($messages)): ?>
                 <div style="text-align:center;color:#94a3b8;margin-top:30px;font-size:.9rem;">
                     <i class="fas fa-comments" style="font-size:2rem;opacity:.3;display:block;margin-bottom:10px;"></i>
-                    No messages yet. Say hello! 👋
+                    <?php echo t('chat_no_messages'); ?>
                 </div>
                 <?php endif; ?>
                 <?php foreach ($messages as $m):
@@ -234,8 +235,8 @@ require_once __DIR__ . '/../includes/header.php';
         <?php else: ?>
             <div class="chat-placeholder">
                 <i class="fas fa-comments" style="font-size:3.5rem;opacity:.15;"></i>
-                <p style="font-size:1rem;font-weight:600;">Select a conversation to start chatting</p>
-                <p style="font-size:.85rem;">Your tourist conversations appear in the sidebar</p>
+                <p style="font-size:1rem;font-weight:600;"><?php echo t('chat_select_title'); ?></p>
+                <p style="font-size:.85rem;"><?php echo t('chat_select_sub'); ?></p>
             </div>
         <?php endif; ?>
         </div><!-- /chat-main -->
@@ -255,6 +256,30 @@ require_once __DIR__ . '/../includes/header.php';
 (function(){
 'use strict';
 var BASE='<?php echo $base; ?>';
+var CHAT_I18N=<?php echo json_encode([
+    'loadFail' => t('chat_modal_load_fail'),
+    'prefsNone' => t('chat_modal_prefs_none'),
+    'tripsNone' => t('chat_modal_trips_none'),
+    'privateTrip' => t('chat_modal_private_trip'),
+    'any' => t('chat_modal_any'),
+    'updateReview' => t('chat_modal_update_review'),
+    'submitReview' => t('chat_modal_submit_review'),
+    'sharePh' => t('guide_reviews_share_ph'),
+    'minWords' => t('guide_reviews_min_words'),
+    'roleTourist' => t('chat_role_tourist'),
+    'nationality' => t('chat_nationality'),
+    'gender' => t('chat_gender'),
+    'email' => t('chat_email'),
+    'phone' => t('chat_phone'),
+    'prefs' => t('chat_modal_prefs_heading'),
+    'trips' => t('chat_modal_trips_heading'),
+    'prevReviews' => t('chat_modal_prev_reviews'),
+    'networkError' => t('chat_network_error'),
+    'season' => t('chat_pref_season'),
+    'budget' => t('chat_pref_budget'),
+    'transport' => t('chat_pref_transport'),
+    'food' => t('chat_pref_food'),
+], JSON_UNESCAPED_UNICODE); ?>;
 var TOURIST_ID=<?php echo $activeTouristID ?: 'null'; ?>;
 var lastMsgID=<?php echo !empty($messages)?(int)end($messages)['chatID']:0; ?>;
 var touristAvatarSrc=<?php echo ($activeTourist&&!empty($activeTourist['touristPhoto']))?'"'.$base.'/uploads/profiles/'.htmlspecialchars($activeTourist['touristPhoto']).'"':'null'; ?>;
@@ -269,7 +294,7 @@ window.openTouristModal=function(tid){
   .then(function(r){return r.json();})
   .then(function(resp){
     if(!resp.success){
-      document.getElementById('modalContent').innerHTML='<div style="padding:30px;color:#dc2626;text-align:center;"><i class="fas fa-exclamation-circle" style="font-size:2rem;display:block;margin-bottom:10px;"></i>'+escHtml(resp.message||'Could not load profile.')+'</div>';
+      document.getElementById('modalContent').innerHTML='<div style="padding:30px;color:#dc2626;text-align:center;"><i class="fas fa-exclamation-circle" style="font-size:2rem;display:block;margin-bottom:10px;"></i>'+escHtml(resp.message||CHAT_I18N.loadFail)+'</div>';
       return;
     }
     var d=resp.data;
@@ -284,13 +309,13 @@ window.openTouristModal=function(tid){
     var prefHtml='';
     if(d.preferences){
       prefHtml='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f8fafc;padding:12px 14px;border-radius:12px;margin-bottom:20px;font-size:.82rem;">'
-        +'<div><span style="color:#94a3b8;display:block;font-size:.7rem;text-transform:uppercase;font-weight:700;margin-bottom:2px;">Season</span><span style="color:#334155;font-weight:600;"><i class="fas fa-cloud-sun" style="margin-right:4px;"></i>'+escHtml(d.preferences.PrefSeason||'Any')+'</span></div>'
-        +'<div><span style="color:#94a3b8;display:block;font-size:.7rem;text-transform:uppercase;font-weight:700;margin-bottom:2px;">Budget</span><span style="color:#334155;font-weight:600;"><i class="fas fa-wallet" style="margin-right:4px;"></i>'+escHtml(d.preferences.PrefBudgetLimit||'Any')+'</span></div>'
-        +'<div><span style="color:#94a3b8;display:block;font-size:.7rem;text-transform:uppercase;font-weight:700;margin-bottom:2px;">Transport</span><span style="color:#334155;font-weight:600;"><i class="fas fa-car" style="margin-right:4px;"></i>'+escHtml(d.preferences.PrefTransport||'Any')+'</span></div>'
-        +'<div><span style="color:#94a3b8;display:block;font-size:.7rem;text-transform:uppercase;font-weight:700;margin-bottom:2px;">Food</span><span style="color:#334155;font-weight:600;"><i class="fas fa-utensils" style="margin-right:4px;"></i>'+escHtml(d.preferences.PrefFood||'Any')+'</span></div>'
+        +'<div><span style="color:#94a3b8;display:block;font-size:.7rem;text-transform:uppercase;font-weight:700;margin-bottom:2px;">'+escHtml(CHAT_I18N.season)+'</span><span style="color:#334155;font-weight:600;"><i class="fas fa-cloud-sun" style="margin-right:4px;"></i>'+escHtml(d.preferences.PrefSeason||CHAT_I18N.any)+'</span></div>'
+        +'<div><span style="color:#94a3b8;display:block;font-size:.7rem;text-transform:uppercase;font-weight:700;margin-bottom:2px;">'+escHtml(CHAT_I18N.budget)+'</span><span style="color:#334155;font-weight:600;"><i class="fas fa-wallet" style="margin-right:4px;"></i>'+escHtml(d.preferences.PrefBudgetLimit||CHAT_I18N.any)+'</span></div>'
+        +'<div><span style="color:#94a3b8;display:block;font-size:.7rem;text-transform:uppercase;font-weight:700;margin-bottom:2px;">'+escHtml(CHAT_I18N.transport)+'</span><span style="color:#334155;font-weight:600;"><i class="fas fa-car" style="margin-right:4px;"></i>'+escHtml(d.preferences.PrefTransport||CHAT_I18N.any)+'</span></div>'
+        +'<div><span style="color:#94a3b8;display:block;font-size:.7rem;text-transform:uppercase;font-weight:700;margin-bottom:2px;">'+escHtml(CHAT_I18N.food)+'</span><span style="color:#334155;font-weight:600;"><i class="fas fa-utensils" style="margin-right:4px;"></i>'+escHtml(d.preferences.PrefFood||CHAT_I18N.any)+'</span></div>'
         +'</div>';
     } else {
-        prefHtml='<div style="background:#f8fafc;padding:12px;border-radius:12px;margin-bottom:20px;font-size:.82rem;color:#94a3b8;text-align:center;">No preferences set.</div>';
+        prefHtml='<div style="background:#f8fafc;padding:12px;border-radius:12px;margin-bottom:20px;font-size:.82rem;color:#94a3b8;text-align:center;">'+escHtml(CHAT_I18N.prefsNone)+'</div>';
     }
 
     /* Trips HTML */
@@ -302,10 +327,10 @@ window.openTouristModal=function(tid){
     }
     if(d.private_trips&&d.private_trips.length){
       d.private_trips.forEach(function(tr){
-        tripsHtml+='<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f0fdf4;border-radius:8px;margin-bottom:6px;font-size:.83rem;"><i class="fas fa-route" style="color:var(--primary);"></i><span><b>'+(escHtml(tr.Destination)||'Private Trip')+'</b> &mdash; '+escHtml(tr.startDate||'')+'</span><span style="margin-left:auto;font-size:.75rem;color:#94a3b8;">'+escHtml(tr.requestState||'')+'</span></div>';
+        tripsHtml+='<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#f0fdf4;border-radius:8px;margin-bottom:6px;font-size:.83rem;"><i class="fas fa-route" style="color:var(--primary);"></i><span><b>'+(escHtml(tr.Destination)||CHAT_I18N.privateTrip)+'</b> &mdash; '+escHtml(tr.startDate||'')+'</span><span style="margin-left:auto;font-size:.75rem;color:#94a3b8;">'+escHtml(tr.requestState||'')+'</span></div>';
       });
     }
-    if(!tripsHtml) tripsHtml='<p style="color:#94a3b8;font-size:.85rem;margin:0;">No trips on record.</p>';
+    if(!tripsHtml) tripsHtml='<p style="color:#94a3b8;font-size:.85rem;margin:0;">'+escHtml(CHAT_I18N.tripsNone)+'</p>';
     
     /* Previous Reviews HTML */
     var revHtml='';
@@ -322,7 +347,7 @@ window.openTouristModal=function(tid){
     /* Existing review for form */
     var existRating=d.existing_review?parseInt(d.existing_review.rating):5;
     var existBody=d.existing_review?escHtml(d.existing_review.reviewBody||''):'';
-    var btnLabel=d.existing_review?'Update Review':'Submit Review';
+    var btnLabel=d.existing_review?CHAT_I18N.updateReview:CHAT_I18N.submitReview;
     
     /* Build full modal */
     document.getElementById('modalContent').innerHTML=
@@ -330,23 +355,23 @@ window.openTouristModal=function(tid){
       '<div style="background:linear-gradient(135deg,var(--primary),#2e7d4f);padding:28px 24px 20px;border-radius:20px 20px 0 0;text-align:center;">'
         +av
         +'<h3 style="margin:12px 0 4px;font-size:1.25rem;color:#fff;font-weight:800;">'+escHtml(t.touristName)+'</h3>'
-        +'<p style="color:rgba(255,255,255,.75);font-size:.85rem;margin:0;">'+(t.Nationality||'Tourist')+'</p>'
+        +'<p style="color:rgba(255,255,255,.75);font-size:.85rem;margin:0;">'+(t.Nationality||CHAT_I18N.roleTourist)+'</p>'
       +'</div>'
       /* Body */
       +'<div style="padding:22px 24px;">'
         /* Preferences */
-        +'<h4 style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:0 0 10px;">🏷 Preferences</h4>'
+        +'<h4 style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:0 0 10px;">🏷 '+escHtml(CHAT_I18N.prefs)+'</h4>'
         +prefHtml
         /* Trips */
-        +'<h4 style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:0 0 10px;">🗺 Trips</h4>'
+        +'<h4 style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:0 0 10px;">🗺 '+escHtml(CHAT_I18N.trips)+'</h4>'
         +tripsHtml
         /* Reviews */
-        +(revHtml?'<h4 style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:16px 0 10px;">⭐ My Previous Reviews</h4>'+revHtml:'')
+        +(revHtml?'<h4 style="font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8;margin:16px 0 10px;">⭐ '+escHtml(CHAT_I18N.prevReviews)+'</h4>'+revHtml:'')
         /* Rating form */
         +'<div style="border-top:1px solid #f0f4f8;margin-top:18px;padding-top:18px;">'
           +'<h4 style="font-size:.95rem;font-weight:700;color:var(--primary-dark);margin:0 0 12px;"><i class="fas fa-star" style="color:#f59e0b;margin-right:5px;"></i>'+btnLabel+'</h4>'
           +'<div id="starRow" style="display:flex;gap:6px;margin-bottom:12px;"></div>'
-          +'<textarea id="reviewBody" rows="3" placeholder="Share your experience with this tourist..." style="width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:.9rem;box-sizing:border-box;resize:vertical;font-family:inherit;">'+existBody+'</textarea>'
+          +'<textarea id="reviewBody" rows="3" placeholder="'+escHtml(CHAT_I18N.sharePh)+'" style="width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:.9rem;box-sizing:border-box;resize:vertical;font-family:inherit;">'+existBody+'</textarea>'
           +'<button id="submitBtn" onclick="submitRating('+t.touristID+')" style="margin-top:10px;width:100%;padding:12px;background:linear-gradient(135deg,var(--primary),#2e7d4f);color:#fff;border:none;border-radius:10px;font-weight:700;font-size:.95rem;cursor:pointer;transition:opacity .2s;">'+btnLabel+'</button>'
           +'<div id="rateMsg" style="margin-top:8px;font-size:.88rem;font-weight:600;text-align:center;"></div>'
         +'</div>'
@@ -354,7 +379,7 @@ window.openTouristModal=function(tid){
     buildStars(existRating);
   })
   .catch(function(){
-    document.getElementById('modalContent').innerHTML='<div style="padding:30px;color:#dc2626;text-align:center;">Network error — please try again.</div>';
+    document.getElementById('modalContent').innerHTML='<div style="padding:30px;color:#dc2626;text-align:center;">'+escHtml(CHAT_I18N.networkError)+'</div>';
   });
 };
 
@@ -382,7 +407,7 @@ window.submitRating=function(tid){
   var body=(bodyEl?bodyEl.value:'').trim();
   var msg=document.getElementById('rateMsg');
   var btn=document.getElementById('submitBtn');
-  if(body.length<3){msg.style.color='#dc2626';msg.textContent='Please write at least a few words.';return;}
+  if(body.length<3){msg.style.color='#dc2626';msg.textContent=CHAT_I18N.minWords;return;}
   if(btn){btn.disabled=true;btn.style.opacity='.6';}
   var fd=new FormData();
   fd.append('tourist_id',tid);fd.append('rating',rating);fd.append('body',body);
@@ -401,7 +426,7 @@ window.submitRating=function(tid){
     }
   })
   .catch(function(){
-    msg.style.color='#dc2626'; msg.textContent='Network error.';
+    msg.style.color='#dc2626'; msg.textContent=CHAT_I18N.networkError;
     if(btn){btn.disabled=false;btn.style.opacity='1';}
   });
 };

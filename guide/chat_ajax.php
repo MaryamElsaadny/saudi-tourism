@@ -9,6 +9,7 @@ error_reporting(0);
 if (session_status() === PHP_SESSION_NONE) session_start();
 header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 
 if (!isLoggedIn() || getUserRole() !== 'guide') {
@@ -82,8 +83,11 @@ try {
         // Trips: group trips booked by this tourist (regardless of guide)
         $trips = [];
         try {
+            $tripTitleEn = pdo_has_column($pdo, 'grouptrip', 'tripTitle_en') ? 'gt.tripTitle_en' : 'gt.tripTitle';
+            $tripTitleAr = pdo_has_column($pdo, 'grouptrip', 'tripTitle_ar') ? 'gt.tripTitle_ar' : 'gt.tripTitle';
             $ts = $pdo->prepare("
-                SELECT gt.tripTitle, gt.startDate, gt.endDate, bt.bookingState, g.tourName AS guideName
+                SELECT {$tripTitleEn} AS tripTitle_en, {$tripTitleAr} AS tripTitle_ar,
+                       gt.tripTitle, gt.startDate, gt.endDate, bt.bookingState, g.tourName AS guideName
                 FROM bookingtrip bt
                 JOIN grouptrip gt ON gt.tripID = bt.tripID
                 JOIN tourguide g  ON g.tourID  = gt.guideID
@@ -93,6 +97,11 @@ try {
             ");
             $ts->execute([$touristID]);
             $trips = $ts->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($trips as &$tr) {
+                $tr['tripTitle'] = translateField($tr, 'tripTitle');
+                $tr['bookingState'] = guideBookingStatusLabel($tr['bookingState'] ?? '');
+            }
+            unset($tr);
         } catch (Throwable $e) {}
 
         // Also fetch private trip requests

@@ -14,16 +14,14 @@ $guideID = getUserId();
 // ---- Handle Create Trip (POST) ----
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_trip') {
     if (!verifyCSRF()) {
-        setFlash('error', 'Invalid request. Please try again.');
+        setFlash('error', t('guide_trip_invalid_csrf'));
         redirect(baseUrl() . '/guide/my-trips.php');
     }
 
-    $titleEn = trim(getPost('title_en') ?: getPost('title'));
-    $titleAr = trim(getPost('title_ar') ?: getPost('title'));
-    $title   = $titleEn;
-    $descEn  = trim(getPost('description_en') ?: getPost('description'));
-    $descAr  = trim(getPost('description_ar') ?: getPost('description'));
-    $desc    = $descEn;
+    $titleEn = trim(getPost('title_en'));
+    $titleAr = trim(getPost('title_ar'));
+    $descEn  = trim(getPost('description_en'));
+    $descAr  = trim(getPost('description_ar'));
     $cityId  = (int) getPost('city_id');
     $cityNames = fetchCityBilingual($pdo, $cityId);
     $location = $cityNames['name_en'];
@@ -39,19 +37,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     if ($titleEn === '' && $titleAr === '')
         $errors[] = t('guide_trip_title_required');
     if ($cityId <= 0)
-        $errors[] = 'City is required.';
+        $errors[] = t('guide_trip_city_required');
     if ($start === '')
-        $errors[] = 'Start date is required.';
+        $errors[] = t('guide_trip_start_required');
     if ($end === '')
-        $errors[] = 'End date is required.';
+        $errors[] = t('guide_trip_end_required');
     if ($start && $end && $end <= $start)
-        $errors[] = 'End date must be after start date.';
+        $errors[] = t('guide_trip_end_after_start');
     if ($price <= 0)
-        $errors[] = 'Price must be greater than 0.';
+        $errors[] = t('guide_trip_price_required');
     if ($maxP < 1)
-        $errors[] = 'Max participants must be at least 1.';
+        $errors[] = t('guide_trip_max_required');
     if ($lat === null || $lng === null)
-        $errors[] = 'Please select a location on the map.';
+        $errors[] = t('guide_trip_map_required');
 
     if (!empty($errors)) {
         setFlash('error', implode(' ', $errors));
@@ -64,11 +62,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         mkdir($uploadDir, 0777, true);
     $imageName = uploadFileOptimized('image', $uploadDir);
     if ($imageName === 'too_large') {
-        setFlash('error', 'Image is too large (max 10 MB).');
+        setFlash('error', t('guide_trip_image_too_large'));
         redirect(baseUrl() . '/guide/my-trips.php?modal=1');
     }
     if ($imageName === false) {
-        setFlash('error', 'Invalid image format. Use JPG, PNG, or WebP.');
+        setFlash('error', t('guide_trip_image_invalid'));
         redirect(baseUrl() . '/guide/my-trips.php?modal=1');
     }
     if ($imageName === null)
@@ -862,9 +860,9 @@ require_once __DIR__ . '/../includes/header.php';
 <!-- ==================== Hero ==================== -->
 <div class="gt-hero">
     <div class="gt-hero__content">
-        <div class="gt-hero__eyebrow"><i class="fas fa-route"></i> Guide Dashboard</div>
-        <h1 class="gt-hero__title">Group Trips</h1>
-        <p class="gt-hero__subtitle">Manage and create your guided group trips</p>
+        <div class="gt-hero__eyebrow"><i class="fas fa-route"></i> <?php echo t('guide_my_trips_eyebrow'); ?></div>
+        <h1 class="gt-hero__title"><?php echo t('guide_my_trips_title'); ?></h1>
+        <p class="gt-hero__subtitle"><?php echo t('guide_my_trips_sub'); ?></p>
     </div>
 </div>
 
@@ -875,7 +873,7 @@ require_once __DIR__ . '/../includes/header.php';
         <!-- Back -->
         <div class="mb-30">
             <a href="<?php echo $base; ?>/guide/index.php" class="btn btn-outline btn-sm">
-                <i class="fas fa-arrow-left"></i> Dashboard
+                <i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('dash_back'); ?>
             </a>
         </div>
 
@@ -885,8 +883,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="gt-pending-note">
             <i class="fas fa-info-circle"></i>
             <div>
-                <strong>Note:</strong> New trips you create will be set to <strong>Pending</strong> and must be approved
-                by an admin before they appear publicly on the Trips page.
+                <?php echo t('guide_my_trips_note'); ?>
             </div>
         </div>
 
@@ -894,14 +891,14 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="gt-toolbar">
             <div>
                 <h2 style="font-family:var(--font-display);font-size:1.4rem;color:var(--primary-dark);margin:0;">
-                    My Trips
+                    <?php echo t('guide_my_trips_heading'); ?>
                 </h2>
                 <p style="color:var(--text-light);font-size:0.88rem;margin:4px 0 0;">
-                    <?php echo count($myTrips); ?> trip<?php echo count($myTrips) !== 1 ? 's' : ''; ?> created by you
+                    <?php echo sprintf(count($myTrips) === 1 ? t('guide_my_trips_count') : t('guide_my_trips_count_plural'), count($myTrips)); ?>
                 </p>
             </div>
             <button class="gt-create-btn" onclick="openModal()">
-                <i class="fas fa-plus"></i> Create New Trip
+                <i class="fas fa-plus"></i> <?php echo t('guide_create_trip'); ?>
             </button>
         </div>
 
@@ -917,21 +914,21 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="gt-stat__icon gt-stat__icon--total"><i class="fas fa-route"></i></div>
                 <div>
                     <div class="gt-stat__num"><?php echo $statTotal; ?></div>
-                    <div class="gt-stat__label">Total Trips</div>
+                    <div class="gt-stat__label"><?php echo t('guide_my_trips_stat_total'); ?></div>
                 </div>
             </div>
             <div class="gt-stat">
                 <div class="gt-stat__icon gt-stat__icon--pending"><i class="fas fa-clock"></i></div>
                 <div>
                     <div class="gt-stat__num"><?php echo $statPending; ?></div>
-                    <div class="gt-stat__label">Awaiting Approval</div>
+                    <div class="gt-stat__label"><?php echo t('guide_my_trips_stat_pending'); ?></div>
                 </div>
             </div>
             <div class="gt-stat">
                 <div class="gt-stat__icon gt-stat__icon--approved"><i class="fas fa-check-circle"></i></div>
                 <div>
                     <div class="gt-stat__num"><?php echo $statApproved; ?></div>
-                    <div class="gt-stat__label">Approved</div>
+                    <div class="gt-stat__label"><?php echo t('guide_my_trips_stat_approved'); ?></div>
                 </div>
             </div>
             <div class="gt-stat" style="background:var(--bg-card);">
@@ -939,7 +936,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div>
                     <div class="gt-stat__num"><?php echo $statActive; ?></div>
-                    <div class="gt-stat__label">Currently Active</div>
+                    <div class="gt-stat__label"><?php echo t('guide_my_trips_stat_active'); ?></div>
                 </div>
             </div>
         </div>
@@ -948,24 +945,17 @@ require_once __DIR__ . '/../includes/header.php';
         <?php if (!empty($myTrips)): ?>
             <div class="gt-grid">
                 <?php
-                $catIcons = [
-                    'Cultural' => 'fa-landmark',
-                    'Adventure' => 'fa-mountain',
-                    'Historical' => 'fa-chess-rook',
-                    'Nature' => 'fa-tree',
-                    'Desert' => 'fa-sun',
-                    'Entertainment' => 'fa-star',
-                ];
-                $modLabels = ['pending' => 'Pending', 'approved' => 'Approved', 'rejected' => 'Rejected', 'closed' => 'Closed'];
+                $modLabels = ['pending' => t('guide_mod_pending'), 'approved' => t('guide_mod_approved'), 'rejected' => t('guide_mod_rejected'), 'closed' => t('guide_mod_closed')];
                 $modIcons = ['pending' => 'fa-hourglass-half', 'approved' => 'fa-circle-check', 'rejected' => 'fa-circle-xmark', 'closed' => 'fa-lock'];
-                $tripStatusLabels = ['upcoming' => 'Upcoming', 'active' => 'Live Now', 'finished' => 'Finished'];
+                $tripStatusLabels = ['upcoming' => t('guide_trip_upcoming'), 'active' => t('guide_trip_active'), 'finished' => t('guide_trip_finished')];
                 $tripStatusIcons = ['upcoming' => 'fa-calendar-alt', 'active' => 'fa-circle-play', 'finished' => 'fa-flag-checkered'];
 
                 foreach ($myTrips as $trip):
                     $mod = $trip['status_moderation'] ?? 'pending';
                     $tStatus = $trip['trip_status'] ?? 'upcoming';
                     $imageUrl = !empty($trip['image']) ? $base . '/uploads/trips/' . $trip['image'] : null;
-                    $catIcon = $catIcons[$trip['category']] ?? 'fa-route';
+                    $tripCatLabel = translateField($trip, 'category');
+                    $catIcon = tripCategoryIcon($trip);
                     $pct = ($trip['max_participants'] > 0)
                         ? min(100, round($trip['current_participants'] / $trip['max_participants'] * 100))
                         : 0;
@@ -989,7 +979,7 @@ require_once __DIR__ . '/../includes/header.php';
                                     <i class="fas <?php echo $tripStatusIcons[$tStatus] ?? 'fa-calendar'; ?>"></i>
                                     <?php echo $tripStatusLabels[$tStatus] ?? ucfirst($tStatus); ?>
                                 </span>
-                                <span class="gt-badge gt-badge--cat"><?php echo htmlspecialchars($trip['category']); ?></span>
+                                <span class="gt-badge gt-badge--cat"><?php echo htmlspecialchars($tripCatLabel); ?></span>
                             </div>
                         </div>
 
@@ -1008,12 +998,11 @@ require_once __DIR__ . '/../includes/header.php';
                                 </div>
                                 <div class="gt-card__meta-row">
                                     <i class="fas fa-tag"></i>
-                                    <?php echo number_format($trip['price'], 2); ?> SAR
+                                    <?php echo number_format($trip['price'], 2); ?> <?php echo t('currency_sar'); ?>
                                 </div>
                                 <div class="gt-card__meta-row">
                                     <i class="fas fa-users"></i>
-                                    <?php echo (int) $trip['current_participants']; ?> /
-                                    <?php echo (int) $trip['max_participants']; ?> participants
+                                    <?php echo sprintf(t('guide_trip_participants'), (int) $trip['current_participants'], (int) $trip['max_participants']); ?>
                                 </div>
                                 <!-- Progress bar -->
                                 <div class="gt-pbar">
@@ -1026,11 +1015,11 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="gt-card__footer">
                             <a href="<?php echo $base; ?>/trip-details.php?id=<?php echo $trip['id']; ?>"
                                 class="gt-btn gt-btn--view" target="_blank">
-                                <i class="fas fa-eye"></i> View
+                                <i class="fas fa-eye"></i> <?php echo t('guide_my_trips_view'); ?>
                             </a>
                             <a href="<?php echo $base; ?>/guide/bookings.php" class="gt-btn"
                                 style="background:#fefce8;color:#d97706;">
-                                <i class="fas fa-ticket-alt"></i> Bookings
+                                <i class="fas fa-ticket-alt"></i> <?php echo t('guide_my_trips_bookings'); ?>
                             </a>
                         </div>
                     </div>
@@ -1040,10 +1029,10 @@ require_once __DIR__ . '/../includes/header.php';
         <?php else: ?>
             <div class="gt-empty">
                 <i class="fas fa-route"></i>
-                <h3>No trips yet</h3>
-                <p>You haven't created any group trips. Click the button below to create your first one!</p>
+                <h3><?php echo t('guide_my_trips_empty'); ?></h3>
+                <p><?php echo t('guide_my_trips_empty_sub'); ?></p>
                 <button class="gt-create-btn" onclick="openModal()">
-                    <i class="fas fa-plus"></i> Create New Trip
+                    <i class="fas fa-plus"></i> <?php echo t('guide_create_trip'); ?>
                 </button>
             </div>
         <?php endif; ?>
@@ -1055,8 +1044,8 @@ require_once __DIR__ . '/../includes/header.php';
 <div class="gt-modal-backdrop" id="createModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="gt-modal">
         <div class="gt-modal__header">
-            <h2 id="modalTitle"><i class="fas fa-plus-circle" style="margin-right:8px;"></i>Create New Trip</h2>
-            <button class="gt-modal__close" onclick="closeModal()" aria-label="Close">
+            <h2 id="modalTitle"><i class="fas fa-plus-circle" style="margin-right:8px;"></i><?php echo t('guide_create_trip'); ?></h2>
+            <button class="gt-modal__close" onclick="closeModal()" aria-label="<?php echo htmlspecialchars(t('guide_trip_modal_close')); ?>">
                 <i class="fas fa-times"></i>
             </button>
         </div>
@@ -1069,18 +1058,28 @@ require_once __DIR__ . '/../includes/header.php';
                 <input type="hidden" id="gt-latitude" name="latitude" value="">
                 <input type="hidden" id="gt-longitude" name="longitude" value="">
 
-                <!-- Row 1: Title -->
-                <div class="gt-form-group">
-                    <label for="gt-title"><i class="fas fa-heading"></i> Trip Title *</label>
-                    <input type="text" id="gt-title" name="title" placeholder="e.g. AlUla Desert Expedition" required
-                        value="<?php echo htmlspecialchars($_POST['title'] ?? ''); ?>">
+                <!-- Trip title (EN + AR) -->
+                <div class="gt-form-row">
+                    <div class="gt-form-group" style="margin-bottom:0;">
+                        <label for="gt-title-en"><i class="fas fa-heading"></i> <?php echo t('guide_trip_title_en'); ?> *</label>
+                        <input type="text" id="gt-title-en" name="title_en" dir="ltr" lang="en"
+                            placeholder="<?php echo htmlspecialchars(t('guide_trip_title_ph')); ?>"
+                            value="<?php echo htmlspecialchars($_POST['title_en'] ?? ''); ?>">
+                    </div>
+                    <div class="gt-form-group" style="margin-bottom:0;">
+                        <label for="gt-title-ar"><i class="fas fa-heading"></i> <?php echo t('guide_trip_title_ar'); ?> *</label>
+                        <input type="text" id="gt-title-ar" name="title_ar" dir="rtl" lang="ar"
+                            placeholder="<?php echo htmlspecialchars(t('guide_trip_title_ph_ar')); ?>"
+                            value="<?php echo htmlspecialchars($_POST['title_ar'] ?? ''); ?>">
+                    </div>
                 </div>
+                <p style="font-size:.78rem;color:#94a3b8;margin:0 0 14px;"><?php echo t('guide_trip_bilingual_hint'); ?></p>
 
-                <!-- Row 2: City -->
+                <!-- City -->
                 <div class="gt-form-group">
-                    <label for="gt-city_id"><i class="fas fa-city"></i> City *</label>
+                    <label for="gt-city_id"><i class="fas fa-city"></i> <?php echo t('admin_field_city_name'); ?> *</label>
                     <select id="gt-city_id" name="city_id" required>
-                        <option value="">-- Select City --</option>
+                        <option value="">-- <?php echo t('guide_select_city'); ?> --</option>
                         <?php
                         foreach (fetchCitiesForSelect($pdo) as $c) {
                             $sel = (($_POST['city_id'] ?? '') == $c['id']) ? 'selected' : '';
@@ -1093,12 +1092,12 @@ require_once __DIR__ . '/../includes/header.php';
                 <!-- Row 3: Dates -->
                 <div class="gt-form-row">
                     <div class="gt-form-group" style="margin-bottom:0;">
-                        <label for="gt-start"><i class="fas fa-calendar-plus"></i> Start Date *</label>
+                        <label for="gt-start"><i class="fas fa-calendar-plus"></i> <?php echo t('guide_trip_start_date'); ?> *</label>
                         <input type="date" id="gt-start" name="start_date" required
                             value="<?php echo htmlspecialchars($_POST['start_date'] ?? ''); ?>">
                     </div>
                     <div class="gt-form-group" style="margin-bottom:0;">
-                        <label for="gt-end"><i class="fas fa-calendar-minus"></i> End Date *</label>
+                        <label for="gt-end"><i class="fas fa-calendar-minus"></i> <?php echo t('guide_trip_end_date'); ?> *</label>
                         <input type="date" id="gt-end" name="end_date" required
                             value="<?php echo htmlspecialchars($_POST['end_date'] ?? ''); ?>">
                     </div>
@@ -1107,12 +1106,12 @@ require_once __DIR__ . '/../includes/header.php';
                 <!-- Row 4: Price + Max Participants -->
                 <div class="gt-form-row" style="margin-top:16px;">
                     <div class="gt-form-group" style="margin-bottom:0;">
-                        <label for="gt-price"><i class="fas fa-coins"></i> Price (SAR) *</label>
-                        <input type="number" id="gt-price" name="price" placeholder="0.00" min="0.01" step="0.01"
+                        <label for="gt-price"><i class="fas fa-coins"></i> <?php echo t('guide_trip_price_label'); ?> *</label>
+                        <input type="number" id="gt-price" name="price" placeholder="<?php echo htmlspecialchars(t('guide_trip_price_ph')); ?>" min="0.01" step="0.01"
                             required value="<?php echo htmlspecialchars($_POST['price'] ?? ''); ?>">
                     </div>
                     <div class="gt-form-group" style="margin-bottom:0;">
-                        <label for="gt-maxp"><i class="fas fa-users"></i> Max Participants *</label>
+                        <label for="gt-maxp"><i class="fas fa-users"></i> <?php echo t('guide_trip_max_label'); ?> *</label>
                         <input type="number" id="gt-maxp" name="max_participants" placeholder="20" min="1"
                             value="<?php echo htmlspecialchars($_POST['max_participants'] ?? '20'); ?>">
                     </div>
@@ -1120,16 +1119,23 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <!-- Image Upload -->
                 <div class="gt-form-group" style="margin-top:16px;">
-                    <label for="gt-image"><i class="fas fa-image"></i> Trip Image (optional)</label>
+                    <label for="gt-image"><i class="fas fa-image"></i> <?php echo t('guide_trip_image_optional'); ?></label>
                     <input type="file" id="gt-image" name="image" accept="image/*">
                     <img id="gt-img-preview" src="" alt="Preview" class="gt-img-preview">
                 </div>
 
-                <!-- Description -->
-                <div class="gt-form-group">
-                    <label for="gt-desc"><i class="fas fa-align-left"></i> Description</label>
-                    <textarea id="gt-desc" name="description"
-                        placeholder="Describe what participants will experience on this trip..."><?php echo htmlspecialchars($_POST['description'] ?? ''); ?></textarea>
+                <!-- Description (EN + AR) -->
+                <div class="gt-form-row">
+                    <div class="gt-form-group" style="margin-bottom:0;">
+                        <label for="gt-desc-en"><i class="fas fa-align-left"></i> <?php echo t('guide_trip_desc_en'); ?></label>
+                        <textarea id="gt-desc-en" name="description_en" dir="ltr" lang="en" rows="3"
+                            placeholder="<?php echo htmlspecialchars(t('guide_trip_desc_ph')); ?>"><?php echo htmlspecialchars($_POST['description_en'] ?? ''); ?></textarea>
+                    </div>
+                    <div class="gt-form-group" style="margin-bottom:0;">
+                        <label for="gt-desc-ar"><i class="fas fa-align-left"></i> <?php echo t('guide_trip_desc_ar'); ?></label>
+                        <textarea id="gt-desc-ar" name="description_ar" dir="rtl" lang="ar" rows="3"
+                            placeholder="<?php echo htmlspecialchars(t('guide_trip_desc_ph_ar')); ?>"><?php echo htmlspecialchars($_POST['description_ar'] ?? ''); ?></textarea>
+                    </div>
                 </div>
 
                 <!-- === MAP PICKER === -->
@@ -1137,28 +1143,28 @@ require_once __DIR__ . '/../includes/header.php';
                     <label
                         style="font-size:0.86rem;font-weight:700;color:var(--text-dark);display:block;margin-bottom:10px;">
                         <i class="fas fa-map-marked-alt" style="color:var(--primary);"></i>
-                        Pin Location on Map *
+                        <?php echo t('guide_trip_map_pin'); ?> *
                     </label>
                     <div class="gt-map-tip">
                         <i class="fas fa-info-circle"></i>
-                        <strong>Tip:</strong> Click the map to drop a marker. Drag to fine-tune.
+                        <?php echo t('guide_trip_map_tip'); ?>
                     </div>
                     <div id="gt-map-picker"></div>
                     <div class="gt-coord-box">
                         <div style="display:flex;align-items:center;gap:7px;">
-                            <span class="gt-coord-label">Lat</span>
+                            <span class="gt-coord-label"><?php echo t('guide_trip_coord_lat'); ?></span>
                             <input type="text" id="gt-display-lat" readonly placeholder="—">
                         </div>
                         <div style="display:flex;align-items:center;gap:7px;">
-                            <span class="gt-coord-label">Lng</span>
+                            <span class="gt-coord-label"><?php echo t('guide_trip_coord_lng'); ?></span>
                             <input type="text" id="gt-display-lng" readonly placeholder="—">
                         </div>
                         <div id="gt-coord-status" style="font-size:0.82rem;color:#e53935;flex:1;">
                             <i class="fas fa-exclamation-circle"></i>
-                            No location selected — required
+                            <?php echo t('guide_trip_no_location'); ?>
                         </div>
                         <button type="button" class="gt-clear-btn" onclick="gtClearLocation()">
-                            <i class="fas fa-times"></i> Clear
+                            <i class="fas fa-times"></i> <?php echo t('guide_trip_clear'); ?>
                         </button>
                     </div>
                 </div>
@@ -1172,10 +1178,10 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div class="gt-modal__footer">
                 <button type="button" class="gt-cancel-btn" onclick="closeModal()">
-                    <i class="fas fa-times"></i> Cancel
+                    <i class="fas fa-times"></i> <?php echo t('guide_trip_cancel'); ?>
                 </button>
                 <button type="submit" class="gt-submit-btn" id="gt-submit-btn">
-                    <i class="fas fa-plus-circle"></i> Create Trip
+                    <i class="fas fa-plus-circle"></i> <?php echo t('guide_create_trip'); ?>
                 </button>
             </div>
         </form>
@@ -1189,6 +1195,21 @@ require_once __DIR__ . '/../includes/header.php';
 <script>
     (function () {
         'use strict';
+        var GT_I18N = <?php echo json_encode([
+            'titleRequired' => t('guide_trip_title_required'),
+            'cityRequired' => t('guide_trip_city_required'),
+            'startRequired' => t('guide_trip_start_required'),
+            'endRequired' => t('guide_trip_end_required'),
+            'endAfterStart' => t('guide_trip_end_after_start'),
+            'priceRequired' => t('guide_trip_price_required'),
+            'maxRequired' => t('guide_trip_max_required'),
+            'mapRequired' => t('guide_trip_map_required'),
+            'fixErrors' => t('guide_trip_fix_errors'),
+            'noLocation' => t('guide_trip_no_location'),
+            'locationOk' => t('guide_trip_location_ok'),
+            'mapSelected' => t('guide_trip_map_selected'),
+            'mapDrag' => t('guide_trip_map_drag'),
+        ], JSON_UNESCAPED_UNICODE); ?>;
 
         /* ---------- Modal ---------- */
         var backdrop = document.getElementById('createModal');
@@ -1254,7 +1275,7 @@ require_once __DIR__ . '/../includes/header.php';
         function gtDropMarker(lat, lng) {
             if (!gtMap.hasLayer(gtMarker)) gtMarker.addTo(gtMap);
             gtMarker.setLatLng([lat, lng]);
-            gtMarker.bindPopup('<b>📍 Selected location</b><br>Drag to fine-tune.').openPopup();
+            gtMarker.bindPopup('<b>📍 '+GT_I18N.mapSelected+'</b><br>'+GT_I18N.mapDrag).openPopup();
             gtSetCoords(lat, lng);
             gtReverseGeocode(lat, lng);
         }
@@ -1267,7 +1288,7 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('gt-display-lat').value = latStr;
             document.getElementById('gt-display-lng').value = lngStr;
             document.getElementById('gt-coord-status').innerHTML =
-                '<i class="fas fa-check-circle" style="color:#43a047;"></i> Location selected ✓';
+                '<i class="fas fa-check-circle" style="color:#43a047;"></i> '+GT_I18N.locationOk+' ✓';
             document.getElementById('gt-coord-status').style.color = '#43a047';
         }
 
@@ -1277,57 +1298,39 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('gt-display-lat').value = '';
             document.getElementById('gt-display-lng').value = '';
             document.getElementById('gt-coord-status').innerHTML =
-                '<i class="fas fa-exclamation-circle"></i> No location selected — required';
+                '<i class="fas fa-exclamation-circle"></i> '+GT_I18N.noLocation;
             document.getElementById('gt-coord-status').style.color = '#e53935';
             if (gtMarker && gtMap && gtMap.hasLayer(gtMarker)) gtMap.removeLayer(gtMarker);
         };
 
-        /* Reverse geocoding (OpenStreetMap Nominatim) — bonus feature */
-        function gtReverseGeocode(lat, lng) {
-            var locField = document.getElementById('gt-location');
-            if (locField.value.trim() !== '') return; // don't overwrite user's text
-            fetch('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + lat + '&lon=' + lng)
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    if (data && data.address) {
-                        var parts = [
-                            data.address.city || data.address.town || data.address.village || data.address.county,
-                            data.address.state,
-                            data.address.country
-                        ].filter(Boolean);
-                        if (parts.length > 0 && locField.value.trim() === '') {
-                            locField.value = parts.slice(0, 2).join(', ');
-                        }
-                    }
-                })
-                .catch(function () { }); // silently ignore errors
-        }
+        function gtReverseGeocode() { /* city is selected via dropdown */ }
 
         /* ---------- Client-side Form Validation ---------- */
         document.getElementById('gtTripForm').addEventListener('submit', function (e) {
             var errors = [];
-            var title = document.getElementById('gt-title').value.trim();
-            var location = document.getElementById('gt-location').value.trim();
+            var titleEn = document.getElementById('gt-title-en').value.trim();
+            var titleAr = document.getElementById('gt-title-ar').value.trim();
+            var cityId = document.getElementById('gt-city_id').value;
             var start = document.getElementById('gt-start').value;
             var end = document.getElementById('gt-end').value;
             var price = parseFloat(document.getElementById('gt-price').value);
             var maxP = parseInt(document.getElementById('gt-maxp').value, 10);
             var lat = document.getElementById('gt-latitude').value;
 
-            if (!title) errors.push('Trip title is required.');
-            if (!location) errors.push('Location name is required.');
-            if (!start) errors.push('Start date is required.');
-            if (!end) errors.push('End date is required.');
-            if (start && end && end <= start) errors.push('End date must be after start date.');
-            if (isNaN(price) || price <= 0) errors.push('Price must be greater than 0.');
-            if (isNaN(maxP) || maxP < 1) errors.push('Max participants must be at least 1.');
-            if (!lat) errors.push('Please select a location on the map (required).');
+            if (!titleEn && !titleAr) errors.push(GT_I18N.titleRequired);
+            if (!cityId) errors.push(GT_I18N.cityRequired);
+            if (!start) errors.push(GT_I18N.startRequired);
+            if (!end) errors.push(GT_I18N.endRequired);
+            if (start && end && end <= start) errors.push(GT_I18N.endAfterStart);
+            if (isNaN(price) || price <= 0) errors.push(GT_I18N.priceRequired);
+            if (isNaN(maxP) || maxP < 1) errors.push(GT_I18N.maxRequired);
+            if (!lat) errors.push(GT_I18N.mapRequired);
 
             if (errors.length > 0) {
                 e.preventDefault();
                 var errContainer = document.getElementById('gt-client-errors');
                 var errList = document.getElementById('gt-error-list');
-                errList.innerHTML = '<i class="fas fa-exclamation-triangle"></i> <strong>Please fix the following:</strong><ul style="margin:8px 0 0 18px;">'
+                errList.innerHTML = '<i class="fas fa-exclamation-triangle"></i> <strong>'+GT_I18N.fixErrors+'</strong><ul style="margin:8px 0 0 18px;">'
                     + errors.map(function (er) { return '<li>' + er + '</li>'; }).join('')
                     + '</ul>';
                 errContainer.style.display = 'block';

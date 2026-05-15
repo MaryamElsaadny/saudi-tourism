@@ -101,11 +101,11 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Tab Bar -->
     <div class="tab-bar">
         <button class="tab-btn <?php echo $activeTab==='received'?'active':''; ?>" onclick="switchTab('received',this)">
-            <i class="fas fa-comments" style="margin-right:6px;"></i>Reviews I Received
+            <i class="fas fa-comments" style="margin-right:6px;"></i><?php echo t('guide_reviews_received'); ?>
             <span style="background:#e5e7eb;color:#64748b;font-size:.7rem;padding:1px 7px;border-radius:10px;margin-left:6px;"><?php echo $totalReviews; ?></span>
         </button>
         <button class="tab-btn <?php echo $activeTab==='rate'?'active':''; ?>" onclick="switchTab('rate',this)">
-            <i class="fas fa-star" style="margin-right:6px;color:#f59e0b;"></i>Review Tourists
+            <i class="fas fa-star" style="margin-right:6px;color:#f59e0b;"></i><?php echo t('guide_reviews_rate'); ?>
             <span style="background:<?php echo count($myTourists)>0?'#d1fae5':'#e5e7eb'; ?>;color:<?php echo count($myTourists)>0?'#065f46':'#64748b'; ?>;font-size:.7rem;padding:1px 7px;border-radius:10px;margin-left:6px;"><?php echo count($myTourists); ?></span>
         </button>
     </div>
@@ -116,11 +116,11 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- ===== OVERALL RATING CARD ===== -->
     <div class="rating-card">
         <div style="font-family:var(--font-display,serif);font-size:1.1rem;color:var(--primary-dark);margin-bottom:6px;">
-            <i class="fas fa-star" style="color:#f59e0b;margin-right:6px;"></i>Overall Rating
+            <i class="fas fa-star" style="color:#f59e0b;margin-right:6px;"></i><?php echo t('guide_reviews_overall'); ?>
         </div>
         <div class="rating-number"><?php echo $totalReviews > 0 ? number_format($avgRating, 1) : '&mdash;'; ?></div>
         <div class="rating-stars-big"><?php echo renderStarsR($avgRating); ?></div>
-        <div class="rating-count">Based on <?php echo $totalReviews; ?> review<?php echo $totalReviews !== 1 ? 's' : ''; ?></div>
+        <div class="rating-count"><?php echo sprintf(t('guide_reviews_based_on'), $totalReviews); ?></div>
 
         <!-- Rating breakdown bars -->
         <?php if ($totalReviews > 0):
@@ -144,12 +144,12 @@ require_once __DIR__ . '/../includes/header.php';
 
     <!-- ===== CUSTOMER TESTIMONIALS ===== -->
     <div class="reviews-panel">
-        <h3><i class="fas fa-comments" style="margin-right:8px;color:var(--secondary,#e5a95a);"></i>Customer Testimonials</h3>
+        <h3><i class="fas fa-comments" style="margin-right:8px;color:var(--secondary,#e5a95a);"></i><?php echo t('guide_reviews_testimonials'); ?></h3>
 
         <?php if (empty($reviews)): ?>
         <div class="empty-state" style="padding:40px 0;text-align:center;">
             <i class="fas fa-star" style="font-size:2.5rem;opacity:.2;display:block;margin-bottom:12px;color:var(--primary);"></i>
-            <p style="color:var(--text-light);font-size:.9rem;">No reviews yet. Your ratings from tourists will appear here.</p>
+            <p style="color:var(--text-light);font-size:.9rem;"><?php echo t('guide_reviews_no_tourists_sub'); ?></p>
         </div>
         <?php else: ?>
         <div class="reviews-scroll">
@@ -192,8 +192,8 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if (empty($myTourists)): ?>
     <div style="text-align:center;background:#fff;border-radius:18px;padding:60px 24px;box-shadow:0 4px 24px rgba(0,0,0,.07);">
         <i class="fas fa-users" style="font-size:3rem;color:#d1d5db;display:block;margin-bottom:16px;"></i>
-        <h3 style="color:var(--text-light);font-weight:600;margin-bottom:10px;">No Tourists Yet</h3>
-        <p style="color:var(--text-light);font-size:.9rem;">Tourists you guide on accepted trips will appear here for rating.</p>
+        <h3 style="color:var(--text-light);font-weight:600;margin-bottom:10px;"><?php echo t('guide_reviews_no_tourists'); ?></h3>
+        <p style="color:var(--text-light);font-size:.9rem;"><?php echo t('guide_reviews_no_tourists_sub'); ?></p>
     </div>
     <?php else: ?>
     <div>
@@ -216,14 +216,14 @@ require_once __DIR__ . '/../includes/header.php';
                     <div style="font-weight:700;font-size:.95rem;color:var(--primary-dark);"><?php echo htmlspecialchars($tc['touristName']); ?></div>
                     <?php if ($rated): ?>
                     <div style="font-size:.78rem;color:#16a34a;margin-top:2px;display:flex;align-items:center;gap:6px;">
-                        <div><i class="fas fa-check-circle" style="margin-right:3px;"></i>Rated</div>
+                        <div><i class="fas fa-check-circle" style="margin-right:3px;"></i><?php echo t('guide_reviews_rated'); ?></div>
                         <div><?php for($s=1;$s<=5;$s++): ?><i class="fas fa-star" style="color:<?php echo $s<=$myR?'#f59e0b':'#d1d5db'; ?>;font-size:.75rem;"></i><?php endfor; ?></div>
                         <?php if(!empty($myDate)): ?><div style="color:var(--text-light);margin-left:4px;">&bull; <?php echo date('M j, Y', strtotime($myDate)); ?></div><?php endif; ?>
                     </div>
                     <?php endif; ?>
                 </div>
                 <button onclick="toggleForm(<?php echo $tid; ?>, <?php echo $rated ? $myR : 5; ?>)" style="background:linear-gradient(135deg,var(--primary),#2e7d4f);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:.82rem;font-weight:700;cursor:pointer;white-space:nowrap;flex-shrink:0;">
-                    <i class="fas fa-star" style="margin-right:4px;"></i><?php echo $rated?'Edit Rating':'Rate Tourist'; ?>
+                    <i class="fas fa-star" style="margin-right:4px;"></i><?php echo $rated ? t('guide_reviews_edit_btn') : t('guide_reviews_rate_btn'); ?>
                 </button>
             </div>
             <?php if ($rated && !empty($myBody)): ?>
@@ -235,10 +235,10 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="rate-form" id="form-<?php echo $tid; ?>">
             <div style="background:#fff;border-radius:12px;padding:20px 22px;box-shadow:0 2px 12px rgba(0,0,0,.08);margin-bottom:16px;">
                 <div style="display:flex;gap:6px;margin-bottom:12px;" id="stars-<?php echo $tid; ?>"></div>
-                <textarea id="body-<?php echo $tid; ?>" rows="3" placeholder="Share your experience with this tourist..." style="width:100%;padding:10px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:.9rem;box-sizing:border-box;resize:vertical;"><?php echo htmlspecialchars($myBody); ?></textarea>
+                <textarea id="body-<?php echo $tid; ?>" rows="3" placeholder="<?php echo htmlspecialchars(t('guide_reviews_share_ph')); ?>" style="width:100%;padding:10px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:.9rem;box-sizing:border-box;resize:vertical;"><?php echo htmlspecialchars($myBody); ?></textarea>
                 <div style="display:flex;gap:10px;margin-top:10px;">
-                    <button onclick="submitRating(<?php echo $tid; ?>)" style="background:linear-gradient(135deg,var(--primary),#2e7d4f);color:#fff;border:none;border-radius:8px;padding:10px 22px;font-weight:700;cursor:pointer;">Submit</button>
-                    <button onclick="toggleForm(<?php echo $tid; ?>, <?php echo $rated ? $myR : 5; ?>)" style="background:#f1f5f9;color:#64748b;border:none;border-radius:8px;padding:10px 16px;cursor:pointer;">Cancel</button>
+                    <button onclick="submitRating(<?php echo $tid; ?>)" style="background:linear-gradient(135deg,var(--primary),#2e7d4f);color:#fff;border:none;border-radius:8px;padding:10px 22px;font-weight:700;cursor:pointer;"><?php echo t('guide_reviews_submit'); ?></button>
+                    <button onclick="toggleForm(<?php echo $tid; ?>, <?php echo $rated ? $myR : 5; ?>)" style="background:#f1f5f9;color:#64748b;border:none;border-radius:8px;padding:10px 16px;cursor:pointer;"><?php echo t('guide_reviews_cancel'); ?></button>
                 </div>
                 <div id="msg-<?php echo $tid; ?>" style="margin-top:8px;font-size:.88rem;font-weight:600;"></div>
             </div>
@@ -290,7 +290,7 @@ function submitRating(tid){
     var rating=starSel[tid]||5;
     var body=(document.getElementById('body-'+tid).value||'').trim();
     var msg=document.getElementById('msg-'+tid);
-    if(body.length<3){msg.style.color='#dc2626';msg.textContent='Please write at least a few words.';return;}
+    if(body.length<3){msg.style.color='#dc2626';msg.textContent=<?php echo json_encode(t('guide_reviews_min_words')); ?>;return;}
     var fd=new FormData();
     fd.append('tourist_id',tid);fd.append('rating',rating);fd.append('body',body);
     fetch(BASE+'/guide/submit_tourist_review.php',{method:'POST',body:fd})
