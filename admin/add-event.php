@@ -58,11 +58,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hours    = getPost('hours');
     $featured = isset($_POST['featured']) ? 1 : 0;
 
-    if (!$titleEn || !$cityId) {
+    $vErr = adminValidateBilingualRequired(['title' => ['en' => $titleEn, 'ar' => $titleAr]], currentLang());
+    if ($vErr || !$cityId) {
         header('Content-Type: application/json');
-        echo json_encode(['success' => false, 'error' => 'Title (EN) and City are required.']);
+        echo json_encode(['success' => false, 'error' => $vErr ?: t('admin_bi_city_required')]);
         exit;
     }
+    $titlePair = adminBilingualPair($titleEn, $titleAr);
+    $titleEn = $titlePair['en'];
+    $titleAr = $titlePair['ar'];
+    $descPair = adminBilingualPair($descEn, $descAr);
+    $descEn = $descPair['en'];
+    $descAr = $descPair['ar'];
 
     // ─── Auto-derive Location & Season from City ──────────────────
     $locEn = '';
@@ -92,6 +99,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $seasonId = $sRow->fetchColumn() ?: null;
     }
 
+    $locPair = adminBilingualPair($locEn, $locAr);
+    $locEn = $locPair['en'];
+    $locAr = $locPair['ar'];
+
     $hasBiEvent = pdo_has_column($pdo, 'event', 'eventTitle_en');
     $uploadDir = __DIR__ . '/../uploads/events';
     if (!is_dir($uploadDir)) mkdir($uploadDir, 0777, true);
@@ -115,16 +126,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($editMode && isset($_POST['event_id'])) {
         $id = intval($_POST['event_id']);
-        $titleArUse = $titleAr !== '' ? $titleAr : $titleEn;
-        $descArUse  = $descAr !== '' ? $descAr : $descEn;
-
         if ($hasBiEvent) {
             $fields = 'eventTitle_en=?, eventTitle_ar=?, eventLocation_en=?, eventLocation_ar=?, eventDesc_en=?, eventDesc_ar=?, startDate=?, endDate=?, ticketPrice=?, openingHours=?, city_id=?, season_id=?, featured=?';
-            $params  = [$titleEn, $titleArUse, $locEn, $locAr, $descEn, $descArUse, $start, $end, $price, $hours, $cityId, $seasonId, $featured];
+            $params  = [$titleEn, $titleAr, $locEn, $locAr, $descEn, $descAr, $start, $end, $price, $hours, $cityId, $seasonId, $featured];
         } else {
             $location = $locEn;
             $fields = 'eventTitle=?, eventTitle_en=?, eventTitle_ar=?, eventLocation=?, eventDesc=?, eventDesc_en=?, eventDesc_ar=?, startDate=?, endDate=?, ticketPrice=?, openingHours=?, city_id=?, season_id=?, featured=?';
-            $params  = [$titleEn, $titleEn, $titleArUse, $location, $descEn, $descEn, $descArUse, $start, $end, $price, $hours, $cityId, $seasonId, $featured];
+            $params  = [$titleEn, $titleEn, $titleAr, $location, $descEn, $descEn, $descAr, $start, $end, $price, $hours, $cityId, $seasonId, $featured];
         }
 
         if ($photo) {
@@ -137,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->prepare("UPDATE event SET {$fields} WHERE eventID=?")->execute($params);
             header('Content-Type: application/json');
-            echo json_encode(['success' => true, 'message' => 'Event updated successfully!']);
+            echo json_encode(['success' => true, 'message' => t('admin_event_updated')]);
             exit;
         } catch (Throwable $e) {
             header('Content-Type: application/json');
@@ -146,19 +154,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } else {
         try {
-            $titleArUse = $titleAr !== '' ? $titleAr : $titleEn;
-            $descArUse  = $descAr !== '' ? $descAr : $descEn;
             if ($hasBiEvent) {
                 $pdo->prepare('INSERT INTO event (eventTitle_en, eventTitle_ar, eventLocation_en, eventLocation_ar, eventDesc_en, eventDesc_ar, startDate, endDate, ticketPrice, openingHours, image_url, city_id, season_id, featured) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-                    ->execute([$titleEn, $titleArUse, $locEn, $locAr, $descEn, $descArUse, $start, $end, $price, $hours, $photo, $cityId, $seasonId, $featured]);
+                    ->execute([$titleEn, $titleAr, $locEn, $locAr, $descEn, $descAr, $start, $end, $price, $hours, $photo, $cityId, $seasonId, $featured]);
             } else {
                 $location = $locEn;
                 $pdo->prepare('INSERT INTO event (eventTitle, eventTitle_en, eventTitle_ar, eventLocation, eventDesc, eventDesc_en, eventDesc_ar, startDate, endDate, ticketPrice, openingHours, image_url, city_id, season_id, featured) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-                    ->execute([$titleEn, $titleEn, $titleArUse, $location, $descEn, $descEn, $descArUse, $start, $end, $price, $hours, $photo, $cityId, $seasonId, $featured]);
+                    ->execute([$titleEn, $titleEn, $titleAr, $location, $descEn, $descEn, $descAr, $start, $end, $price, $hours, $photo, $cityId, $seasonId, $featured]);
             }
 
             header('Content-Type: application/json');
-            echo json_encode(['success' => true, 'message' => 'Event added successfully!']);
+            echo json_encode(['success' => true, 'message' => t('admin_event_saved')]);
             exit;
         } catch (Throwable $e) {
             header('Content-Type: application/json');
@@ -170,6 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 require_once __DIR__ . '/../includes/header.php';
 $editCityId = $event['city_id'] ?? null;
+$evRow = ($editMode && $event) ? $event : [];
 ?>
 <style>
 .img-upload-zone{border:2px dashed #d1d5db;border-radius:12px;padding:20px;text-align:center;cursor:pointer;transition:.2s;background:#fafafa}
@@ -197,7 +204,7 @@ if ($editMode && !empty($event)) {
 <section class="form-section"><div class="form-container wide">
   <div class="d-flex justify-between align-center mb-20">
     <a href="<?php echo baseUrl();?>/admin/manage-events.php" class="btn btn-outline btn-sm">
-      <i class="fas fa-arrow-left"></i> Back to Events
+      <i class="fas fa-arrow-left"></i> <?php echo t('admin_bi_back_events'); ?>
     </a>
   </div>
 
@@ -207,38 +214,27 @@ if ($editMode && !empty($event)) {
     <?php echo csrfField(); ?>
     <?php if($editMode):?><input type="hidden" name="event_id" value="<?php echo $event['eventID'];?>"><?php endif;?>
 
+    <?php adminFormBilingualFields('title', 'eventTitle', $evRow, 'title', 'text', 4, true); ?>
+
     <div class="form-row">
-      <!-- English Title -->
-      <div class="form-group" style="flex:2">
-        <label><i class="fas fa-heading"></i> Event Title (English) *</label>
-        <input type="text" name="title_en" class="form-control" placeholder="Event title in English"
-               value="<?php echo $editMode ? htmlspecialchars($event['eventTitle_en'] ?? $event['eventTitle'] ?? '') : '';?>" required>
-      </div>
-      <!-- Arabic Title -->
-      <div class="form-group" style="flex:2">
-        <label><i class="fas fa-language"></i> Event Title (Arabic)</label>
-        <input type="text" name="title_ar" class="form-control" dir="rtl"
-               placeholder="عنوان الفعالية بالعربية"
-               value="<?php echo $editMode ? htmlspecialchars($event['eventTitle_ar'] ?? '') : '';?>">
-      </div>
       <div class="form-group" style="flex:1">
-        <label><i class="fas fa-city"></i> City *</label>
+        <label><i class="fas fa-city"></i> <?php echo t('admin_city_label'); ?> *</label>
         <select name="city_id" class="form-control" id="evCitySelect" required>
-          <option value="">-- Loading Cities --</option>
+          <option value=""><?php echo t('admin_bi_loading_cities'); ?></option>
         </select>
         <small style="color:#666; margin-top:6px; display:block;">
-            <i class="fas fa-info-circle"></i> Season and Location are automatically derived from the city.
+            <i class="fas fa-info-circle"></i> <?php echo t('admin_bi_city_derived'); ?>
         </small>
       </div>
     </div>
 
     <div class="form-row">
       <div class="form-group">
-        <label><i class="fas fa-calendar"></i> Start Date</label>
+        <label><i class="fas fa-calendar"></i> <?php echo t('admin_start_date'); ?></label>
         <input type="date" name="start_date" class="form-control" value="<?php echo $editMode ? $event['startDate'] : '';?>">
       </div>
       <div class="form-group">
-        <label><i class="fas fa-calendar"></i> End Date</label>
+        <label><i class="fas fa-calendar"></i> <?php echo t('admin_end_date'); ?></label>
         <input type="date" name="end_date" class="form-control" value="<?php echo $editMode ? $event['endDate'] : '';?>">
       </div>
     </div>
@@ -259,7 +255,7 @@ if ($editMode && !empty($event)) {
     <div class="form-group">
       <label style="display:flex;align-items:center;gap:10px;cursor:pointer">
         <input type="checkbox" name="featured" value="1" <?php echo ($editMode && !empty($event['featured'])) ? 'checked' : ''; ?> style="width:18px;height:18px;accent-color:var(--primary)">
-        <span><i class="fas fa-star" style="color:var(--gold,#f59e0b)"></i> <strong>Featured Event</strong> — show in Special Events browser</span>
+        <span><i class="fas fa-star" style="color:var(--gold,#f59e0b)"></i> <strong><?php echo t('admin_featured_event'); ?></strong> — <?php echo t('admin_featured_event_hint'); ?></span>
       </label>
     </div>
 
@@ -286,20 +282,10 @@ if ($editMode && !empty($event)) {
       <?php endif; ?>
     </div>
 
-    <!-- Description EN + AR -->
-    <div class="form-row">
-      <div class="form-group" style="flex:1">
-        <label><i class="fas fa-align-left"></i> Description (English)</label>
-        <textarea name="description_en" class="form-control" rows="4" placeholder="Event description in English..."><?php echo $editMode ? htmlspecialchars($event['eventDesc_en'] ?? $event['eventDesc'] ?? '') : '';?></textarea>
-      </div>
-      <div class="form-group" style="flex:1">
-        <label><i class="fas fa-language"></i> Description (Arabic)</label>
-        <textarea name="description_ar" class="form-control" dir="rtl" rows="4" placeholder="وصف الفعالية بالعربية..."><?php echo $editMode ? htmlspecialchars($event['eventDesc_ar'] ?? '') : '';?></textarea>
-      </div>
-    </div>
+    <?php adminFormBilingualFields('description', 'eventDesc', $evRow, 'desc', 'textarea', 4); ?>
 
     <button type="submit" id="submitBtn" class="btn btn-primary btn-block" style="margin-top:28px">
-      <i class="fas fa-<?php echo $editMode ? 'save' : 'plus-circle';?>"></i> <?php echo $editMode ? 'Update Event' : 'Add Event';?>
+      <i class="fas fa-<?php echo $editMode ? 'save' : 'plus-circle';?>"></i> <?php echo $editMode ? t('admin_update_event_title') : t('admin_add_event_title'); ?>
     </button>
   </form>
 </div></section>

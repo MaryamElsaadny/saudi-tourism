@@ -1005,8 +1005,8 @@ CREATE TABLE `trip_participants` (
 --
 ALTER TABLE `activities`
   ADD PRIMARY KEY (`id`),
-  ADD UNIQUE KEY `name_en` (`name_en`),
-  ADD UNIQUE KEY `name_ar` (`name_ar`),
+  ADD KEY `idx_activities_name_en` (`name_en`),
+  ADD KEY `idx_activities_name_ar` (`name_ar`),
   ADD KEY `idx_activity_city` (`city_id`),
   ADD KEY `idx_activity_category` (`category_id`),
   ADD KEY `idx_activity_season` (`season_id`);

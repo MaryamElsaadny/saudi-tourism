@@ -445,25 +445,28 @@ require_once __DIR__ . '/../includes/header.php';
             </h3>
             <form method="POST" enctype="multipart/form-data">
                 <?php echo csrfField(); ?>
+                <?php if (!empty($photoHasBi)): ?>
+                <?php
+                $photoRow = [];
+                adminFormBilingualFields('title', 'title', $photoRow, 'title', 'text', 4, false);
+                adminFormBilingualFields('description', 'description', $photoRow, 'desc', 'text', 2, false);
+                ?>
+                <div class="form-group">
+                    <label><?php echo t('admin_field_category'); ?> *</label>
+                    <select name="category" class="form-control" required>
+                        <?php foreach ($CATEGORIES as $k => $v): ?>
+                            <option value="<?php echo $k; ?>"><?php echo $v; ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php else: ?>
                 <div class="form-row">
-                    <?php if (!empty($photoHasBi)): ?>
                     <div class="form-group">
-                        <label>Title (English) <span style="color:#94a3b8;font-size:.8rem;">(optional)</span></label>
-                        <input type="text" name="title_en" class="form-control" placeholder="Photo title in English">
+                        <label><?php echo t('admin_field_title'); ?> <span style="color:#94a3b8;font-size:.8rem;"><?php echo t('admin_optional'); ?></span></label>
+                        <input type="text" name="title" class="form-control" placeholder="e.g. Edge of the World Sunset">
                     </div>
                     <div class="form-group">
-                        <label>Title (Arabic) <span style="color:#94a3b8;font-size:.8rem;">(optional)</span></label>
-                        <input type="text" name="title_ar" class="form-control" dir="rtl" placeholder="عنوان الصورة">
-                    </div>
-                    <?php else: ?>
-                    <div class="form-group">
-                        <label>Title <span style="color:#94a3b8;font-size:.8rem;">(optional)</span></label>
-                        <input type="text" name="title" class="form-control"
-                            placeholder="e.g. Edge of the World Sunset">
-                    </div>
-                    <?php endif; ?>
-                    <div class="form-group">
-                        <label>Category *</label>
+                        <label><?php echo t('admin_field_category'); ?> *</label>
                         <select name="category" class="form-control" required>
                             <?php foreach ($CATEGORIES as $k => $v): ?>
                                 <option value="<?php echo $k; ?>"><?php echo $v; ?></option>
@@ -471,20 +474,8 @@ require_once __DIR__ . '/../includes/header.php';
                         </select>
                     </div>
                 </div>
-                <?php if (!empty($photoHasBi)): ?>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Description (English) <span style="color:#94a3b8;font-size:.8rem;">(optional)</span></label>
-                        <input type="text" name="description_en" class="form-control" placeholder="Short description">
-                    </div>
-                    <div class="form-group">
-                        <label>Description (Arabic) <span style="color:#94a3b8;font-size:.8rem;">(optional)</span></label>
-                        <input type="text" name="description_ar" class="form-control" dir="rtl" placeholder="وصف قصير">
-                    </div>
-                </div>
-                <?php else: ?>
                 <div class="form-group">
-                    <label>Description <span style="color:#94a3b8;font-size:.8rem;">(optional)</span></label>
+                    <label><?php echo t('admin_field_description'); ?> <span style="color:#94a3b8;font-size:.8rem;"><?php echo t('admin_optional'); ?></span></label>
                     <input type="text" name="description" class="form-control" placeholder="Short description">
                 </div>
                 <?php endif; ?>
@@ -620,7 +611,7 @@ require_once __DIR__ . '/../includes/header.php';
                                 <i class="fas fa-edit"></i>
                             </button>
                             <a href="?delete=<?php echo (int) $ph['photoID']; ?>" class="btn-del-photo"
-                                onclick="return confirm('Delete this photo? This cannot be undone.')">
+                                onclick="return confirm(<?php echo json_encode(t('admin_gallery_del_confirm')); ?>)">
                                 <i class="fas fa-trash"></i>
                             </a>
                         </div>
@@ -636,7 +627,7 @@ require_once __DIR__ . '/../includes/header.php';
 <div id="edit-modal">
     <div class="edit-modal-box">
         <div class="edit-modal-hdr">
-            <h3><i class="fas fa-edit" style="color:var(--primary);margin-right:8px;"></i>Edit Photo</h3>
+            <h3><i class="fas fa-edit" style="color:var(--primary);margin-right:8px;"></i><?php echo t('admin_gallery_edit'); ?></h3>
             <button class="edit-modal-close" onclick="closeEditModal()">✕</button>
         </div>
         <div class="edit-modal-body">
@@ -645,26 +636,11 @@ require_once __DIR__ . '/../includes/header.php';
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="edit_id" id="modal-id">
                 <?php if (!empty($photoHasBi)): ?>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Title (English)</label>
-                        <input type="text" name="title_en" id="modal-title-en" class="form-control" placeholder="Photo title">
-                    </div>
-                    <div class="form-group">
-                        <label>Title (Arabic)</label>
-                        <input type="text" name="title_ar" id="modal-title-ar" class="form-control" dir="rtl" placeholder="عنوان الصورة">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label>Description (English)</label>
-                        <input type="text" name="description_en" id="modal-desc-en" class="form-control" placeholder="Short description">
-                    </div>
-                    <div class="form-group">
-                        <label>Description (Arabic)</label>
-                        <input type="text" name="description_ar" id="modal-desc-ar" class="form-control" dir="rtl" placeholder="وصف قصير">
-                    </div>
-                </div>
+                <?php
+                $modalPhotoRow = [];
+                adminFormBilingualFields('title', 'title', $modalPhotoRow, 'title', 'text', 4, false, 'title_en', 'title_ar', 'modal-title-en', 'modal-title-ar');
+                adminFormBilingualFields('description', 'description', $modalPhotoRow, 'desc', 'text', 2, false, 'description_en', 'description_ar', 'modal-desc-en', 'modal-desc-ar');
+                ?>
                 <?php else: ?>
                 <div class="form-group">
                     <label>Title</label>

@@ -33,7 +33,6 @@ $places = $pdo->query("SELECT * FROM place ORDER BY placeID DESC")->fetchAll();
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
-
 <div class="page-banner" style="background-image: url('<?php echo photoUrl("مانج الاماكن.png"); ?>');">
     <h1><?php echo t('admin_manage_places'); ?></h1>
 </div>
@@ -49,24 +48,26 @@ require_once __DIR__ . '/../includes/header.php';
 
         <div class="grid-3" id="placesGrid">
             <?php foreach ($places as $place):
-                $pt = htmlspecialchars(translateField($place, 'placeTitle'));
-                $ploc = htmlspecialchars(translateField($place, 'placeLocation'));
-                $catRaw = $place['placeCategory_en'] ?? $place['placeCategory'] ?? '';
+                $ptAlt = htmlspecialchars(translateField($place, 'placeTitle'));
+                $catRaw = translateField($place, 'placeCategory');
                 $cats = array_filter(array_map('trim', explode(',', (string) $catRaw)));
                 ?>
                 <div class="card" id="placeCard_<?php echo $place['placeID']; ?>">
                     <?php if (!empty($place['placeImage'])): ?>
                         <img src="<?php echo baseUrl(); ?>/uploads/places/<?php echo $place['placeImage']; ?>"
-                            alt="<?php echo $pt; ?>" class="card-img">
+                            alt="<?php echo $ptAlt; ?>" class="card-img">
                     <?php else: ?>
                         <div class="card-img img-placeholder"><i class="fas fa-map-marker-alt"></i></div>
                     <?php endif; ?>
 
                     <div class="card-body">
-                        <h3 class="card-title"><?php echo $pt; ?></h3>
+                        <h3 class="card-title"><?php echo adminLocalizedHtml($place, 'placeTitle'); ?></h3>
+                        <?php if (translateField($place, 'placeDesc') !== ''): ?>
+                        <p style="font-size:.85rem;color:#64748b;margin:8px 0 0"><?php echo adminLocalizedHtml($place, 'placeDesc'); ?></p>
+                        <?php endif; ?>
                         <div class="card-meta">
                             <span><i class="fas fa-map-marker-alt"></i>
-                                <?php echo $ploc; ?></span>
+                                <?php echo adminLocalizedHtml($place, 'placeLocation'); ?></span>
                         </div>
                     </div>
                     <div class="card-footer" style="display:flex; flex-direction:column; gap:12px; align-items:stretch;">

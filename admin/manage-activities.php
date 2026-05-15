@@ -4,7 +4,9 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/translations.php';
 requireRole('admin');
 
-$pageTitle = 'Manage Activities';
+$pageTitle = t('admin_activities_title');
+adminEnsureActivityCategoryColumns($pdo);
+$actHasCatBi = pdo_has_column($pdo, 'activities', 'category_en');
 
 // Ensure upload directory exists
 $uploadDir = __DIR__ . '/../uploads/activities';
@@ -20,8 +22,9 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'fetch_activities') {
 
     if ($actBi) {
         $aw = pdo_has_column($pdo, 'activities', 'is_deleted') ? 'WHERE (a.is_deleted IS NULL OR a.is_deleted = 0) ' : '';
+        $catCols = $actHasCatBi ? ', a.category_en, a.category_ar' : '';
         $activitiesData = $pdo->query('
-            SELECT a.id, a.name_en, a.name_ar, a.description_en, a.description_ar, a.image_url, a.city_id
+            SELECT a.id, a.name_en, a.name_ar, a.description_en, a.description_ar, a.image_url, a.city_id' . $catCols . '
             FROM activities a ' . $aw . 'ORDER BY a.name_en ASC
         ')->fetchAll(PDO::FETCH_ASSOC);
     } else {
@@ -92,9 +95,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRF()) {
         $nameAr = trim(getPost('name_ar'));
         $cityId = getPost('city_id') !== '' ? (int) getPost('city_id') : null;
         $descEn = trim(getPost('description_en')) !== '' ? trim(getPost('description_en')) : trim(getPost('description'));
-        $descAr = trim(getPost('description_ar')) !== '' ? trim(getPost('description_ar')) : $descEn;
+        $descAr = trim(getPost('description_ar'));
         $editId = getPost('edit_activity_id') ? (int) getPost('edit_activity_id') : null;
         $actBi = pdo_has_column($pdo, 'activities', 'name_en');
+
+        $vErr = adminValidateBilingualRequired(['name' => ['en' => $nameEn, 'ar' => $nameAr]], currentLang());
+        if ($vErr) {
+            if (getPost('ajax')) {
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'error' => $vErr]);
+                exit;
+            }
+        }
+
+        $namePair = adminBilingualPair($nameEn, $nameAr);
+        $nameEn = $namePair['en'];
+        $nameAr = $namePair['ar'];
+        $descPair = adminBilingualPair($descEn, $descAr);
+        $descEn = $descPair['en'];
+        $descAr = $descPair['ar'];
 
         // Image upload handling
         $imgValue = null;
@@ -110,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRF()) {
                 if ($editId) {
                     if ($actBi) {
                         $updateFields = ['name_en = ?', 'name_ar = ?', 'city_id = ?', 'description_en = ?', 'description_ar = ?'];
-                        $updateParams = [$nameEn, $nameAr ?: $nameEn, $cityId, $descEn, $descAr];
+                        $updateParams = [$nameEn, $nameAr, $cityId, $descEn, $descAr];
                     } else {
                         $updateFields = ['name = ?', 'city_id = ?', 'description = ?'];
                         $updateParams = [$nameEn, $cityId, $descEn];
@@ -131,16 +150,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRF()) {
 
                     $stmt = $pdo->prepare('UPDATE activities SET ' . implode(', ', $updateFields) . ' WHERE id = ?');
                     $stmt->execute($updateParams);
-                    $msg = 'Activity updated successfully.';
+                    $msg = t('admin_act_updated');
                 } else {
                     if ($actBi) {
                         $stmt = $pdo->prepare('INSERT INTO activities (name_en, name_ar, city_id, description_en, description_ar, image_url, category_id, season_id, icon) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL)');
-                        $stmt->execute([$nameEn, $nameAr ?: $nameEn, $cityId, $descEn, $descAr, $imgValue]);
+                        $stmt->execute([$nameEn, $nameAr, $cityId, $descEn, $descAr, $imgValue]);
                     } else {
                         $stmt = $pdo->prepare('INSERT INTO activities (name, city_id, description, image_url, category_id, season_id, icon) VALUES (?, ?, ?, ?, NULL, NULL, NULL)');
                         $stmt->execute([$nameEn, $cityId, $descEn, $imgValue]);
                     }
-                    $msg = 'Activity added successfully.';
+                    $msg = t('admin_act_saved');
                 }
 
                 if (getPost('ajax')) {
@@ -158,7 +177,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRF()) {
         } else {
             if (getPost('ajax')) {
                 header('Content-Type: application/json');
-                echo json_encode(['success' => false, 'error' => 'Activity Name (EN) is required.']);
+                echo json_encode(['success' => false, 'error' => t('admin_bi_required_en')]);
                 exit;
             }
         }
@@ -284,15 +303,14 @@ require_once __DIR__ . '/../includes/header.php';
 <section class="section">
     <div class="container">
         <a href="<?php echo baseUrl(); ?>/admin/" class="btn btn-outline btn-sm mb-20"><i class="fas fa-arrow-left"></i>
-            Back</a>
+            <?php echo t('admin_back_dashboard'); ?></a>
 
         <div class="mgmt-grid">
 
             <!-- LEFT: Add / Edit Form -->
             <div>
                 <div class="panel">
-                    <h3><i class="fas fa-hiking" style="color:var(--primary)"></i> <span id="formTitle">Add
-                            Activity</span></h3>
+                    <h3><i class="fas fa-hiking" style="color:var(--primary)"></i> <span id="formTitle"><?php echo t('admin_act_add'); ?></span></h3>
                     <div id="formAlertContainer"></div>
 
                     <form id="activityForm" method="POST" enctype="multipart/form-data">
@@ -300,21 +318,15 @@ require_once __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="action" id="formAction" value="add_activity">
                         <input type="hidden" name="edit_activity_id" id="edit_activity_id" value="">
 
-                        <div class="form-group">
-                            <label>Activity Name (English) *</label>
-                            <input type="text" name="name_en" id="activity_name_en" class="form-control"
-                                placeholder="e.g. Desert Safari" required>
-                        </div>
-                        <div class="form-group">
-                            <label>Activity Name (Arabic)</label>
-                            <input type="text" name="name_ar" id="activity_name_ar" class="form-control" dir="rtl"
-                                placeholder="اسم النشاط بالعربية">
-                        </div>
+                        <?php
+                        $actRow = [];
+                        adminFormBilingualFields('name', 'name', $actRow, 'name', 'text', 4, true, 'name_en', 'name_ar', 'activity_name_en', 'activity_name_ar');
+                        ?>
 
                         <div class="form-group">
-                            <label>City</label>
+                            <label><?php echo t('admin_city_label'); ?></label>
                             <select name="city_id" id="city_dropdown" class="form-control">
-                                <option value="">-- All Cities --</option>
+                                <option value=""><?php echo t('admin_act_all_cities'); ?></option>
                                 <!-- Dynamically loaded -->
                             </select>
                         </div>
@@ -333,20 +345,12 @@ require_once __DIR__ . '/../includes/header.php';
                                 placeholder="https://..." style="margin-top:4px">
                         </div>
 
-                        <div class="form-group">
-                            <label>Description (English)</label>
-                            <textarea name="description_en" id="activity_desc_en" class="form-control" rows="3"
-                                placeholder="Brief description..."></textarea>
-                        </div>
-                        <div class="form-group">
-                            <label>Description (Arabic)</label>
-                            <textarea name="description_ar" id="activity_desc_ar" class="form-control" rows="3" dir="rtl"
-                                placeholder="وصف مختصر..."></textarea>
-                        </div>
+                        <?php
+                        adminFormBilingualFields('description', 'description', $actRow, 'desc', 'textarea', 3, false, 'description_en', 'description_ar', 'activity_desc_en', 'activity_desc_ar');
+                        ?>
 
                         <div style="display:flex; gap:10px;">
-                            <button type="submit" id="submitBtn" class="btn btn-primary btn-block" style="flex:1;">Add
-                                Activity</button>
+                            <button type="submit" id="submitBtn" class="btn btn-primary btn-block" style="flex:1;"><?php echo t('admin_act_add'); ?></button>
                             <button type="button" id="cancelBtn" class="btn btn-outline btn-block"
                                 style="flex:1; display:none; margin-top:0;" onclick="resetForm()">Cancel</button>
                         </div>
@@ -356,16 +360,19 @@ require_once __DIR__ . '/../includes/header.php';
 
             <!-- RIGHT: Activities Table -->
             <div class="panel">
-                <h3><i class="fas fa-list" style="color:var(--primary)"></i> All Activities (<span
+                <h3><i class="fas fa-list" style="color:var(--primary)"></i> <?php echo t('admin_activities_title'); ?> (<span
                         id="activitiesCount">0</span>)</h3>
+                <div class="form-group" style="margin-bottom:12px">
+                    <input type="search" id="actSearch" class="form-control" placeholder="<?php echo htmlspecialchars(t('admin_act_search')); ?>">
+                </div>
                 <div style="overflow-x:auto">
                     <table class="activity-table">
                         <thead>
                             <tr>
-                                <th>Image</th>
-                                <th>Activity Name</th>
-                                <th>City</th>
-                                <th>Actions</th>
+                                <th><?php echo t('admin_col_image'); ?></th>
+                                <th><?php echo t('admin_act_col_name'); ?></th>
+                                <th><?php echo t('admin_city_label'); ?></th>
+                                <th><?php echo t('admin_actions'); ?></th>
                             </tr>
                         </thead>
                         <tbody id="tableBody">
@@ -374,7 +381,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </table>
                     <div id="emptyState" class="empty-state" style="display:none; text-align:center; padding: 20px;">
                         <i class="fas fa-hiking" style="font-size:2rem; color:#ccc; margin-bottom:10px;"></i>
-                        <p style="color:#888;">No activities found.</p>
+                        <p style="color:#888;"><?php echo t('admin_act_empty'); ?></p>
                     </div>
                 </div>
             </div>
@@ -384,8 +391,23 @@ require_once __DIR__ . '/../includes/header.php';
 </section>
 
 <script>
+    const ACT_I18N = {
+        lang: <?php echo json_encode(currentLang()); ?>,
+        add: <?php echo json_encode(t('admin_act_add')); ?>,
+        edit: <?php echo json_encode(t('admin_act_edit')); ?>,
+        update: <?php echo json_encode(t('admin_act_update_btn')); ?>,
+        allCities: <?php echo json_encode(t('admin_act_all_cities')); ?>,
+        confirmDel: <?php echo json_encode(t('admin_act_confirm_del')); ?>,
+        empty: <?php echo json_encode(t('admin_act_empty')); ?>
+    };
     let activitiesData = [];
     let citiesData = [];
+    let actSearchQuery = '';
+
+    function localizedText(en, ar) {
+        if (ACT_I18N.lang === 'ar') return (ar || en || '');
+        return (en || ar || '');
+    }
 
     function escapeHtml(unsafe) {
         if (!unsafe) return '';
@@ -429,7 +451,7 @@ require_once __DIR__ . '/../includes/header.php';
     function renderDropdowns() {
         const select = document.getElementById('city_dropdown');
         // Keep the first default option
-        select.innerHTML = '<option value="">-- All Cities --</option>';
+        select.innerHTML = '<option value="">' + ACT_I18N.allCities + '</option>';
         citiesData.forEach(city => {
             const option = document.createElement('option');
             option.value = city.id;
@@ -444,27 +466,39 @@ require_once __DIR__ . '/../includes/header.php';
         const emptyState = document.getElementById('emptyState');
 
         tbody.innerHTML = '';
-        countSpan.textContent = activitiesData.length;
+        const q = actSearchQuery.toLowerCase().trim();
+        const filtered = q ? activitiesData.filter(act => {
+            const hay = [
+                act.name_en, act.name_ar, act.description_en, act.description_ar,
+                act.category_en, act.category_ar, act.city_name
+            ].join(' ').toLowerCase();
+            return hay.includes(q);
+        }) : activitiesData;
+        countSpan.textContent = filtered.length;
 
-        if (activitiesData.length === 0) {
+        if (filtered.length === 0) {
             emptyState.style.display = 'block';
         } else {
             emptyState.style.display = 'none';
-            activitiesData.forEach(act => {
+            filtered.forEach(act => {
                 const tr = document.createElement('tr');
 
                 const imgHtml = act.image_url
                     ? `<img src="${escapeHtml(act.image_url)}" class="row-img" alt="cover">`
                     : `<div style="width:60px;height:40px;background:#eee;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:12px">No Img</div>`;
 
-                const descHtml = act.description ? `<div style="font-size:0.75rem;color:#666;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(act.description)}</div>` : '';
+                const descEn = act.description_en || '';
+                const descAr = act.description_ar || '';
+                const descTxt = localizedText(descEn, descAr);
+                const descHtml = descTxt
+                    ? `<div style="margin-top:4px;max-width:220px;font-size:.75rem;color:#666;">${escapeHtml(descTxt)}</div>` : '';
 
-                const cityName = act.city_name ? escapeHtml(act.city_name) : '<span style="color:#aaa">All cities</span>';
+                const cityName = act.city_name ? escapeHtml(act.city_name) : '<span style="color:#aaa">' + ACT_I18N.allCities + '</span>';
 
                 tr.innerHTML = `
                 <td>${imgHtml}</td>
                 <td>
-                    <strong>${escapeHtml(act.name)}</strong>
+                    <strong>${escapeHtml(localizedText(act.name_en || act.name || '', act.name_ar || ''))}</strong>
                     ${descHtml}
                 </td>
                 <td>${cityName}</td>
@@ -488,15 +522,19 @@ require_once __DIR__ . '/../includes/header.php';
         const act = activitiesData.find(a => a.id == id);
         if (!act) return;
 
-        document.getElementById('formTitle').textContent = 'Edit Activity';
+        document.getElementById('formTitle').textContent = ACT_I18N.edit;
         document.getElementById('formAction').value = 'edit_activity';
         document.getElementById('edit_activity_id').value = act.id;
 
-        document.getElementById('activity_name_en').value = act.name_en || act.name || '';
-        document.getElementById('activity_name_ar').value = act.name_ar || '';
+        const nameEn = act.name_en || act.name || '';
+        const nameAr = act.name_ar || '';
+        const descEn = act.description_en || act.description || '';
+        const descAr = act.description_ar || '';
+        document.getElementById('activity_name_en').value = nameEn;
+        document.getElementById('activity_name_ar').value = nameAr;
+        document.getElementById('activity_desc_en').value = descEn;
+        document.getElementById('activity_desc_ar').value = descAr;
         document.getElementById('city_dropdown').value = act.city_id || '';
-        document.getElementById('activity_desc_en').value = act.description_en || act.description || '';
-        document.getElementById('activity_desc_ar').value = act.description_ar || '';
         document.getElementById('activity_image_url').value = act.image_url || '';
 
         if (act.image_url) {
@@ -507,19 +545,19 @@ require_once __DIR__ . '/../includes/header.php';
             document.getElementById('activityImgPreview').style.display = 'none';
         }
 
-        document.getElementById('submitBtn').textContent = 'Update Activity';
+        document.getElementById('submitBtn').textContent = ACT_I18N.update;
         document.getElementById('cancelBtn').style.display = 'block';
         document.querySelector('.panel').scrollIntoView({ behavior: 'smooth' });
     };
 
     window.resetForm = function () {
         document.getElementById('activityForm').reset();
-        document.getElementById('formTitle').textContent = 'Add Activity';
+        document.getElementById('formTitle').textContent = ACT_I18N.add;
         document.getElementById('formAction').value = 'add_activity';
         document.getElementById('edit_activity_id').value = '';
         document.getElementById('activityImgPreview').style.display = 'none';
 
-        document.getElementById('submitBtn').textContent = 'Add Activity';
+        document.getElementById('submitBtn').textContent = ACT_I18N.add;
         document.getElementById('cancelBtn').style.display = 'none';
         document.getElementById('formAlertContainer').innerHTML = '';
     };
@@ -551,7 +589,8 @@ require_once __DIR__ . '/../includes/header.php';
     window.deleteActivity = async function (id) {
         const act = activitiesData.find(a => a.id == id);
         if (!act) return;
-        if (!confirm('Delete activity "' + act.name + '"?')) return;
+        const dn = ACT_I18N.lang === 'ar' ? (act.name_ar || act.name_en || act.name) : (act.name_en || act.name);
+        if (!confirm(ACT_I18N.confirmDel.replace('%s', dn))) return;
 
         const formData = new FormData();
         formData.append('action', 'delete_activity');
@@ -573,6 +612,11 @@ require_once __DIR__ . '/../includes/header.php';
     };
 
     // Init
+    document.getElementById('actSearch')?.addEventListener('input', function (e) {
+        actSearchQuery = e.target.value;
+        renderTable();
+    });
+
     document.addEventListener('DOMContentLoaded', fetchActivities);
 </script>
 

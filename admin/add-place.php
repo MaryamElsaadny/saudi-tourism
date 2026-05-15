@@ -60,11 +60,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Process Multi-select Category
     $categoryArray = isset($_POST['category']) && is_array($_POST['category']) ? $_POST['category'] : [];
 
-    if (!$title || !$cityId) {
+    $vErr = adminValidateBilingualRequired(['title' => ['en' => $title, 'ar' => $titleAr]], currentLang());
+    if ($vErr || !$cityId) {
         header('Content-Type: application/json');
-        echo json_encode(['success' => false, 'error' => 'Title (EN) and City are required.']);
+        echo json_encode(['success' => false, 'error' => $vErr ?: t('admin_bi_city_required')]);
         exit;
     }
+    $titlePair = adminBilingualPair($title, $titleAr);
+    $title = $titlePair['en'];
+    $titleAr = $titlePair['ar'];
+    $descPair = adminBilingualPair($descEn, $descAr);
+    $descEn = $descPair['en'];
+    $descAr = $descPair['ar'];
 
     // ─── Auto-derive Location & Coordinates from City ──────────────────
     $locEn = '';
@@ -163,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->prepare('UPDATE place SET ' . implode(', ', $setClauses) . ' WHERE placeID=?')->execute($params);
             header('Content-Type: application/json');
-            echo json_encode(['success' => true, 'message' => 'Place updated successfully!']);
+            echo json_encode(['success' => true, 'message' => t('admin_place_updated')]);
             exit;
         } catch (Throwable $e) {
             header('Content-Type: application/json');
@@ -204,7 +211,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
             }
             header('Content-Type: application/json');
-            echo json_encode(['success' => true, 'message' => 'Place added successfully!']);
+            echo json_encode(['success' => true, 'message' => t('admin_place_saved')]);
             exit;
         } catch (Throwable $e) {
             header('Content-Type: application/json');
@@ -216,6 +223,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 require_once __DIR__ . '/../includes/header.php';
 $editCityId = $place['city_id'] ?? null;
+$placeRow = ($editMode && $place) ? $place : [];
 ?>
 <style>
 .img-upload-zone{border:2px dashed #d1d5db;border-radius:12px;padding:20px;text-align:center;cursor:pointer;transition:.2s;background:#fafafa}
@@ -232,7 +240,7 @@ $editCityId = $place['city_id'] ?? null;
     <div class="form-container wide">
         <div class="d-flex justify-between align-center mb-20">
             <a href="<?php echo baseUrl();?>/admin/manage-places.php" class="btn btn-outline btn-sm">
-                <i class="fas fa-arrow-left"></i> Back to Places
+                <i class="fas fa-arrow-left"></i> <?php echo t('admin_bi_back_places'); ?>
             </a>
         </div>
 
@@ -244,24 +252,11 @@ $editCityId = $place['city_id'] ?? null;
                 <input type="hidden" name="place_id" value="<?php echo $place['placeID']; ?>">
             <?php endif; ?>
 
+            <?php adminFormBilingualFields('title', 'placeTitle', $placeRow, 'title', 'text', 4, true); ?>
+
             <div class="form-row">
-                <!-- English Title -->
-                <div class="form-group" style="flex:2">
-                    <label for="title_en"><i class="fas fa-heading"></i> Title (English) *</label>
-                    <input type="text" id="title_en" name="title_en" class="form-control"
-                           placeholder="Place title in English"
-                           value="<?php echo $editMode ? htmlspecialchars($place['placeTitle_en'] ?? $place['placeTitle'] ?? '') : ''; ?>" required>
-                </div>
-                <!-- Arabic Title -->
-                <div class="form-group" style="flex:2">
-                    <label for="title_ar"><i class="fas fa-language"></i> Title (Arabic)</label>
-                    <input type="text" id="title_ar" name="title_ar" class="form-control"
-                           dir="rtl" placeholder="عنوان المكان بالعربية"
-                           value="<?php echo $editMode ? htmlspecialchars($place['placeTitle_ar'] ?? '') : ''; ?>">
-                </div>
-                <!-- City -->
                 <div class="form-group" style="flex:1">
-                    <label for="city_id"><i class="fas fa-city"></i> City *</label>
+                    <label for="city_id"><i class="fas fa-city"></i> <?php echo t('admin_city_label'); ?> *</label>
                     <select id="city_id" name="city_id" class="form-control" required>
                         <option value="">-- Loading Cities --</option>
                     </select>
@@ -323,21 +318,10 @@ $editCityId = $place['city_id'] ?? null;
                 <?php endforeach; ?>
             </div>
 
-            <!-- English Description -->
-            <div class="form-group">
-                <label for="description_en"><i class="fas fa-align-left"></i> Description (English)</label>
-                <textarea id="description_en" name="description_en" class="form-control" rows="4"
-                          placeholder="Place description in English..."><?php echo $editMode ? htmlspecialchars($place['placeDesc_en'] ?? $place['placeDesc'] ?? '') : ''; ?></textarea>
-            </div>
-            <!-- Arabic Description -->
-            <div class="form-group">
-                <label for="description_ar"><i class="fas fa-language"></i> Description (Arabic)</label>
-                <textarea id="description_ar" name="description_ar" class="form-control" rows="4"
-                          dir="rtl" placeholder="وصف المكان بالعربية..."><?php echo $editMode ? htmlspecialchars($place['placeDesc_ar'] ?? '') : ''; ?></textarea>
-            </div>
+            <?php adminFormBilingualFields('description', 'placeDesc', $placeRow, 'desc', 'textarea', 4); ?>
 
             <button type="submit" id="submitBtn" class="btn btn-primary btn-block" style="margin-top:28px;">
-                <i class="fas fa-<?php echo $editMode ? 'save' : 'plus-circle';?>"></i> <?php echo $editMode ? 'Update Place' : 'Add Place'; ?>
+                <i class="fas fa-<?php echo $editMode ? 'save' : 'plus-circle';?>"></i> <?php echo $editMode ? t('admin_update_place_title') : t('admin_add_place_title'); ?>
             </button>
         </form>
     </div>

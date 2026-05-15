@@ -52,9 +52,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRF()) {
 
     // ADD CITY
     if ($action === 'add_city') {
-        $name     = trim(getPost('city_name'));
-        $nameAr   = trim(getPost('city_name_ar'));
         $desc     = trim(getPost('city_desc'));
+        $descArOnly = trim(getPost('city_desc_ar'));
         $lat      = getPost('city_lat') !== '' ? (float)getPost('city_lat') : null;
         $lng      = getPost('city_lng') !== '' ? (float)getPost('city_lng') : null;
 
@@ -69,7 +68,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRF()) {
 
         $editCityId = getPost('edit_city_id') ? (int)getPost('edit_city_id') : null;
 
-        if ($name) {
+        $vErr = adminValidateBilingualRequired([
+            'name' => ['en' => trim(getPost('city_name')), 'ar' => trim(getPost('city_name_ar'))],
+        ], currentLang());
+        if ($vErr) {
+            if (getPost('ajax')) {
+                header('Content-Type: application/json');
+                echo json_encode(['success' => false, 'error' => $vErr]);
+                exit;
+            }
+            setFlash('error', $vErr);
+            redirect(baseUrl() . '/admin/manage-cities.php');
+        }
+        $namePair = adminBilingualPair(trim(getPost('city_name')), trim(getPost('city_name_ar')));
+        $name = $namePair['en'];
+        $nameAr = $namePair['ar'];
+
+        if ($name || $nameAr) {
             try {
                 $cBi = pdo_has_column($pdo, 'cities', 'name_en');
                 $defaultRegion = (int) $pdo->query('SELECT id FROM regions ORDER BY id LIMIT 1')->fetchColumn() ?: 1;
@@ -312,7 +327,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         <!-- Add City -->
         <div class="panel">
-          <h3><i class="fas fa-city" style="color:var(--primary)"></i> Add City</h3>
+          <h3><i class="fas fa-city" style="color:var(--primary)"></i> <?php echo t('admin_add_city'); ?></h3>
           <div id="formAlertContainer"></div>
           <form method="POST" enctype="multipart/form-data" id="addCityForm">
             <?php echo csrfField(); ?>
@@ -321,13 +336,10 @@ require_once __DIR__ . '/../includes/header.php';
             <input type="hidden" id="city_lat" name="city_lat" value="">
             <input type="hidden" id="city_lng" name="city_lng" value="">
 
-            <div class="form-group">
-              <input type="text" name="city_name" id="city_name_input" class="form-control" placeholder="Enter city name" required>
-            </div>
-            <div class="form-group">
-              <label>City Name (Arabic)</label>
-              <input type="text" name="city_name_ar" id="city_name_ar_input" class="form-control" dir="rtl" placeholder="اسم المدينة بالعربية">
-            </div>
+            <?php
+            $cityRow = [];
+            adminFormBilingualFields('city_name', 'name', $cityRow, 'name', 'text', 4, true, 'city_name', 'city_name_ar', 'city_name_input', 'city_name_ar_input');
+            ?>
             <div class="form-group">
               <label>Seasons (select multiple)</label>
               <div style="display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--bg-light);border-radius:8px">
@@ -358,14 +370,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <button type="button" onclick="clearCityCoords()" style="background:none;border:1.5px solid #ef9a9a;color:#e53935;border-radius:8px;padding:5px 10px;cursor:pointer;font-size:.8rem"><i class="fas fa-times"></i></button>
               </div>
             </div>
-            <div class="form-group">
-              <label>Description</label>
-              <textarea name="city_desc" class="form-control" rows="2" placeholder="Short city description..."></textarea>
-            </div>
-            <div class="form-group">
-              <label>Description (Arabic)</label>
-              <textarea name="city_desc_ar" class="form-control" rows="2" dir="rtl" placeholder="وصف المدينة بالعربية..."></textarea>
-            </div>
+            <?php adminFormBilingualFields('city_desc', 'description', $cityRow, 'desc', 'textarea', 2, false, 'city_desc', 'city_desc_ar'); ?>
             <div style="display:flex; gap:10px;">
               <button type="submit" id="submitCityBtn" class="btn btn-primary btn-block" style="flex:1;">Add City</button>
               <button type="button" id="cancelEditBtn" class="btn btn-outline btn-block" style="flex:1; display:none; margin-top:0;" onclick="resetCityForm()">Cancel</button>
@@ -383,11 +388,11 @@ require_once __DIR__ . '/../includes/header.php';
           <table class="city-table">
             <thead>
               <tr>
-                <th>City</th>
-                <th>Info</th>
-                <th>Seasons</th>
-                <th>Coords</th>
-                <th>Actions</th>
+                <th><?php echo t('admin_col_city'); ?></th>
+                <th><?php echo t('admin_col_info'); ?></th>
+                <th><?php echo t('admin_col_seasons'); ?></th>
+                <th><?php echo t('admin_col_coords'); ?></th>
+                <th><?php echo t('admin_actions'); ?></th>
               </tr>
             </thead>
             <tbody id="citiesTableBody">
@@ -465,8 +470,14 @@ var cityMapObj;
 
 // ── Dynamic SPA Logic ──────────────────────────────────────────
 const globalSeasons = <?php echo json_encode($seasons); ?>;
+const CITIES_I18N = { lang: <?php echo json_encode(currentLang()); ?> };
 let citiesData = [];
 let citySeasonsData = {};
+
+function cityLocalizedText(en, ar) {
+    if (CITIES_I18N.lang === 'ar') return (ar || en || '');
+    return (en || ar || '');
+}
 
 function escapeHtml(unsafe) {
     if (!unsafe) return '';
@@ -567,13 +578,18 @@ window.editCity = function(id) {
     if (!city) return;
     
     document.getElementById('edit_city_id').value = city.id;
-    document.getElementById('city_name_input').value = city.name_en || city.name || '';
-    if (document.getElementById('city_name_ar_input')) {
-        document.getElementById('city_name_ar_input').value = city.name_ar || '';
-    }
-    document.querySelector('[name="city_desc"]').value = city.description_en || city.description || '';
-    var dAr = document.querySelector('[name="city_desc_ar"]');
-    if (dAr) dAr.value = city.description_ar || '';
+    const nameEn = city.name_en || city.name || '';
+    const nameAr = city.name_ar || '';
+    const descEn = city.description_en || city.description || '';
+    const descAr = city.description_ar || '';
+    const nameEnEl = document.getElementById('city_name_input');
+    const nameArEl = document.getElementById('city_name_ar_input');
+    if (nameEnEl) nameEnEl.value = nameEn;
+    if (nameArEl) nameArEl.value = nameAr;
+    const descEnEl = document.querySelector('[name="city_desc"]');
+    const descArEl = document.querySelector('[name="city_desc_ar"]');
+    if (descEnEl) descEnEl.value = descEn;
+    if (descArEl) descArEl.value = descAr;
     document.querySelector('[name="city_image_url"]').value = city.image_url || '';
     
     if (city.image_url) {

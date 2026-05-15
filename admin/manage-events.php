@@ -33,7 +33,6 @@ $events = $pdo->query('SELECT * FROM event ORDER BY startDate DESC')->fetchAll()
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
-
 <div class="page-banner" style="background-image: url('<?php echo photoUrl("الايفنت.jpeg"); ?>');">
     <h1><?php echo t('admin_manage_events'); ?></h1>
 </div>
@@ -49,26 +48,28 @@ require_once __DIR__ . '/../includes/header.php';
 
         <div class="grid-3" id="eventsGrid">
             <?php foreach ($events as $event):
-                $evTitle = htmlspecialchars(translateField($event, 'eventTitle'));
-                $evLoc   = htmlspecialchars(translateField($event, 'eventLocation'));
+                $evTitleAlt = htmlspecialchars(translateField($event, 'eventTitle'));
                 ?>
                 <div class="card" id="eventCard_<?php echo $event['eventID']; ?>">
                     <?php if (!empty($event['image_url'])): ?>
                         <img src="<?php echo htmlspecialchars($event['image_url']); ?>"
-                            alt="<?php echo $evTitle; ?>" class="card-img">
+                            alt="<?php echo $evTitleAlt; ?>" class="card-img">
                     <?php elseif (!empty($event['eventImage'])): ?>
                         <img src="<?php echo baseUrl(); ?>/uploads/events/<?php echo $event['eventImage']; ?>"
-                            alt="<?php echo $evTitle; ?>" class="card-img">
+                            alt="<?php echo $evTitleAlt; ?>" class="card-img">
                     <?php else: ?>
                         <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQZVxQx945JC42uslK5VZST4Jqe5yPUWFttJQ&s"
-                            alt="<?php echo $evTitle; ?>" class="card-img">
+                            alt="<?php echo $evTitleAlt; ?>" class="card-img">
                     <?php endif; ?>
 
                     <div class="card-body">
-                        <h3 class="card-title"><?php echo $evTitle; ?></h3>
+                        <h3 class="card-title"><?php echo adminLocalizedHtml($event, 'eventTitle'); ?></h3>
+                        <?php if (translateField($event, 'eventDesc') !== ''): ?>
+                        <p style="font-size:.85rem;color:#64748b;margin:8px 0 0;line-height:1.4"><?php echo adminLocalizedHtml($event, 'eventDesc'); ?></p>
+                        <?php endif; ?>
                         <div class="card-meta">
                             <span><i class="fas fa-map-marker-alt"></i>
-                                <?php echo $evLoc; ?></span>
+                                <?php echo adminLocalizedHtml($event, 'eventLocation'); ?></span>
                             <span><i class="fas fa-tag"></i>
                                 <?php
                                 $re = trim($event['ticketPrice'] ?? '');

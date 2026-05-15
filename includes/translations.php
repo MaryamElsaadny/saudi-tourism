@@ -233,6 +233,10 @@ function isArabic(): bool
  * @param string|null $lang   Override lang ('en'|'ar'). Defaults to currentLang().
  * @return string
  */
+if (file_exists(__DIR__ . '/admin_bilingual.php')) {
+    require_once __DIR__ . '/admin_bilingual.php';
+}
+
 function translateField(array $row, string $field, ?string $lang = null): string
 {
     $lang     = $lang ?? currentLang();
