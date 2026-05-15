@@ -18,7 +18,7 @@ $touristID = getUserId();
 if (isset($_GET['cancel']) && is_numeric($_GET['cancel'])) {
     $cancelID = intval($_GET['cancel']);
     // Only allow cancel if booking belongs to this tourist and is still 'pending'
-    $cancelSet = bookingCancelledSqlSet($pdo);
+    $cancelSet = bookingCancelledSqlSet($pdo, 'b');
     $stmt = $pdo->prepare("
         UPDATE bookings b
         JOIN trips t ON t.id = b.trip_id

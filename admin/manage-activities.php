@@ -455,7 +455,7 @@ require_once __DIR__ . '/../includes/header.php';
         citiesData.forEach(city => {
             const option = document.createElement('option');
             option.value = city.id;
-            option.textContent = `${city.name} (${city.region_name || 'No Region'})`;
+            option.textContent = `${city.name} `;
             select.appendChild(option);
         });
     }

@@ -14,6 +14,97 @@ $pageTitle = t('admin_manage_cities');
 $cityUploadDir = __DIR__ . '/../uploads/cities';
 if (!is_dir($cityUploadDir)) mkdir($cityUploadDir, 0777, true);
 
+/**
+ * Delete a city and dependent rows in a safe order (respects bookings).
+ *
+ * @return string|null Null on success, or translation key for setFlash error
+ */
+function adminTryDeleteCity(PDO $pdo, int $cityId): ?string
+{
+    if ($cityId <= 0) {
+        return 'admin_cities_delete_invalid_id';
+    }
+    $exists = $pdo->prepare('SELECT 1 FROM cities WHERE id = ? LIMIT 1');
+    $exists->execute([$cityId]);
+    if (!$exists->fetchColumn()) {
+        return 'admin_cities_delete_not_found';
+    }
+
+    // Block if any booking is tied to a trip still linked to this city
+    try {
+        if (pdo_has_column($pdo, 'bookings', 'trip_id') && pdo_has_column($pdo, 'trips', 'city_id')) {
+            $bk = $pdo->prepare('
+                SELECT COUNT(*) FROM bookings b
+                INNER JOIN trips t ON t.id = b.trip_id
+                WHERE t.city_id = ?
+            ');
+            $bk->execute([$cityId]);
+            if ((int) $bk->fetchColumn() > 0) {
+                return 'admin_cities_delete_blocked_bookings';
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('[manage-cities] booking check: ' . $e->getMessage());
+    }
+
+    $run = static function (PDO $pdo, string $sql, array $params) {
+        $pdo->prepare($sql)->execute($params);
+    };
+
+    try {
+        $pdo->beginTransaction();
+
+        if (pdo_has_column($pdo, 'hotels_cache', 'city_id')) {
+            $run($pdo, 'DELETE FROM hotels_cache WHERE city_id = ?', [$cityId]);
+        }
+        if (pdo_has_column($pdo, 'hotels', 'city_id')) {
+            $run($pdo, 'DELETE FROM hotels WHERE city_id = ?', [$cityId]);
+        }
+        if (pdo_has_column($pdo, 'restaurants', 'city_id')) {
+            $run($pdo, 'DELETE FROM restaurants WHERE city_id = ?', [$cityId]);
+        }
+        if (pdo_has_column($pdo, 'airports', 'city_id')) {
+            $run($pdo, 'DELETE FROM airports WHERE city_id = ?', [$cityId]);
+        }
+        if (pdo_has_column($pdo, 'activity_city', 'city_id')) {
+            $run($pdo, 'DELETE FROM activity_city WHERE city_id = ?', [$cityId]);
+        }
+        if (pdo_has_column($pdo, 'place', 'city_id')) {
+            $run($pdo, 'DELETE FROM place WHERE city_id = ?', [$cityId]);
+        }
+        if (pdo_has_column($pdo, 'event', 'city_id')) {
+            $run($pdo, 'DELETE FROM event WHERE city_id = ?', [$cityId]);
+        }
+        if (pdo_has_column($pdo, 'activities', 'city_id')) {
+            $run($pdo, 'UPDATE activities SET city_id = NULL WHERE city_id = ?', [$cityId]);
+        }
+        if (pdo_has_column($pdo, 'trips', 'city_id')) {
+            $run($pdo, 'UPDATE trips SET city_id = NULL WHERE city_id = ?', [$cityId]);
+        }
+        if (pdo_has_column($pdo, 'grouptrip', 'city_id')) {
+            $run($pdo, 'UPDATE grouptrip SET city_id = NULL WHERE city_id = ?', [$cityId]);
+        }
+
+        $run($pdo, 'DELETE FROM city_season WHERE city_id = ?', [$cityId]);
+        $run($pdo, 'DELETE FROM cities WHERE id = ?', [$cityId]);
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('[manage-cities] delete city ' . $cityId . ': ' . $e->getMessage());
+        $code = (int) ($e instanceof PDOException ? ($e->errorInfo[1] ?? 0) : 0);
+        if ($code === 1451) {
+            return 'admin_cities_delete_fk_blocked';
+        }
+
+        return 'admin_cities_delete_failed';
+    }
+
+    return null;
+}
+
 // ─── Load seasons ────────────────────────────
 $seasonsOrder = pdo_has_column($pdo, 'seasons', 'name_en') ? 'name_en' : 'name';
 $seasons = $pdo->query('SELECT * FROM seasons ORDER BY ' . $seasonsOrder)->fetchAll();
@@ -47,7 +138,19 @@ if (isset($_GET['ajax']) && $_GET['ajax'] === 'fetch_cities') {
     exit;
 }
 // ─── Handle POST actions ─────────────────────────────────────
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRF()) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCSRF()) {
+        if (getPost('ajax')) {
+            header('Content-Type: application/json');
+            $f = $_SESSION['flash'] ?? null;
+            unset($_SESSION['flash']);
+            $msg = (is_array($f) && isset($f['message'])) ? $f['message'] : t('admin_invalid_request');
+            echo json_encode(['success' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        redirect(baseUrl() . '/admin/manage-cities.php');
+    }
+
     $action = getPost('action');
 
     // ADD CITY
@@ -246,40 +349,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verifyCSRF()) {
 
     // DELETE CITY
     if ($action === 'delete_city') {
-        $id = (int)getPost('city_id');
-        
-        // Safe delete check: Ensure city is not used in other tables
-        $usageCount = 0;
-        $tablesToCheck = ['place', 'trip', 'event', 'activities'];
-        foreach ($tablesToCheck as $tbl) {
-            try {
-                $stmt = $pdo->prepare("SELECT COUNT(*) FROM $tbl WHERE city_id = ?");
-                $stmt->execute([$id]);
-                $usageCount += $stmt->fetchColumn();
-            } catch (Exception $e) {
-                // Table might not exist or not have city_id, ignore
-            }
-        }
-        
-        if ($usageCount > 0) {
-            setFlash('error', "Cannot delete city: it is currently linked to $usageCount places, trips, or events.");
+        $id = (int) getPost('city_id');
+        $errKey = adminTryDeleteCity($pdo, $id);
+        if ($errKey !== null) {
+            setFlash('error', t($errKey));
         } else {
-            $pdo->prepare("DELETE FROM city_season WHERE city_id=?")->execute([$id]);
-            $pdo->prepare("DELETE FROM cities WHERE id=?")->execute([$id]);
-            setFlash('success', 'City deleted successfully.');
+            setFlash('success', t('admin_cities_deleted_ok'));
         }
     }
 
     if (getPost('ajax')) {
         header('Content-Type: application/json');
-        $flashError = $_SESSION['flash']['error'] ?? null;
-        $flashSuccess = $_SESSION['flash']['success'] ?? null;
+        $flash = $_SESSION['flash'] ?? null;
         unset($_SESSION['flash']);
+        $isError = is_array($flash) && ($flash['type'] ?? '') === 'error';
+        $isOk    = is_array($flash) && ($flash['type'] ?? '') === 'success';
         echo json_encode([
-            'success' => !$flashError, 
-            'error' => $flashError, 
-            'message' => $flashSuccess
-        ]);
+            'success' => $isOk,
+            'error'   => $isError ? ($flash['message'] ?? null) : null,
+            'message' => $isOk ? ($flash['message'] ?? null) : null,
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -407,7 +496,9 @@ require_once __DIR__ . '/../includes/header.php';
 </section>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>// ── City image preview ────────────────────────────────────────
+<script>
+const ADMIN_CITY_DELETE_CONFIRM = <?php echo json_encode(t('admin_cities_delete_confirm'), JSON_UNESCAPED_UNICODE); ?>;
+// ── City image preview ────────────────────────────────────────
 function previewCityImg(inp) {
     var f = inp.files[0]; if (!f) return;
     if (f.size > 10*1024*1024) { alert('File too large — max 10 MB'); inp.value=''; return; }
@@ -678,7 +769,7 @@ window.submitUpdateSeasons = async function(e, cityId) {
 window.deleteCity = async function(id) {
     const city = citiesData.find(c => c.id == id);
     if (!city) return;
-    if (!confirm('Delete city ' + city.name + '?')) return;
+    if (!confirm(String(ADMIN_CITY_DELETE_CONFIRM).replace('%s', (city.display_name || city.name_en || city.name_ar || city.name || ('#' + id))))) return;
     
     const formData = new FormData();
     formData.append('action', 'delete_city');

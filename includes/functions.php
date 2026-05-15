@@ -251,9 +251,9 @@ function insertTripBooking(PDO $pdo, int $tripId, int $touristId, int $seats = 1
 }
 
 /** SET clause fragment to mark a booking cancelled (both languages when needed). */
-function bookingCancelledSqlSet(PDO $pdo): string
+function bookingCancelledSqlSet(PDO $pdo, ?string $tableAlias = null): string
 {
-    return bookingStatusSqlSet($pdo, 'cancelled');
+    return bookingStatusSqlSet($pdo, 'cancelled', $tableAlias);
 }
 
 /** Bilingual EN/AR values for standard booking statuses. */
@@ -268,18 +268,25 @@ function bookingStatusValuesEn(string $statusEn): array
     return $map[$statusEn] ?? ['en' => $statusEn, 'ar' => $statusEn];
 }
 
-/** SET clause for bookings status (schema-aware). */
-function bookingStatusSqlSet(PDO $pdo, string $statusEn): string
+/**
+ * SET clause for bookings status (schema-aware).
+ *
+ * @param string|null $tableAlias When set (e.g. "b" for `bookings b`), qualify columns to avoid
+ *                                 ambiguity in `UPDATE bookings b JOIN trips t ...` (trips also has status_*).
+ */
+function bookingStatusSqlSet(PDO $pdo, string $statusEn, ?string $tableAlias = null): string
 {
+    $prefix = ($tableAlias !== null && $tableAlias !== '') ? $tableAlias . '.' : '';
+
     if (bookingUsesBilingualStatus($pdo)) {
         $v = bookingStatusValuesEn($statusEn);
 
-        return "status_en = '{$v['en']}', status_ar = '{$v['ar']}'";
+        return "{$prefix}status_en = '{$v['en']}', {$prefix}status_ar = '{$v['ar']}'";
     }
 
     $col = bookingStatusColumn($pdo);
 
-    return "{$col} = '{$statusEn}'";
+    return "{$prefix}{$col} = '{$statusEn}'";
 }
 
 /** Status column on trip_members (`status` or bilingual `status_en`). */

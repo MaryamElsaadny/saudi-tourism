@@ -331,7 +331,7 @@ async function fetchCities() {
             json.cities.forEach(c => {
                 const opt = document.createElement('option');
                 opt.value = c.id;
-                opt.textContent = `${c.name} (${c.region || 'No Region'})`;
+                opt.textContent = `${c.name} `;
                 if (editCityId && editCityId == c.id) opt.selected = true;
                 sel.appendChild(opt);
             });
