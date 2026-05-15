@@ -423,7 +423,7 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <div class="page-banner" style="background-image:url('<?php echo photoUrl("مانج الجالرى.png"); ?>');">
-    <h1>Manage Gallery</h1>
+    <h1><?php echo t('admin_gallery_title'); ?></h1>
 </div>
 
 <section class="section">

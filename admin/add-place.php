@@ -225,7 +225,7 @@ $editCityId = $place['city_id'] ?? null;
 </style>
 
 <div class="page-banner" style="background-image: url('https://images.unsplash.com/photo-1578895101408-1a36b834405b?w=1200');">
-    <h1><?php echo $editMode ? 'Update Place' : 'Add New Place'; ?></h1>
+    <h1><?php echo $editMode ? t('admin_update_place_title') : t('admin_add_place_title'); ?></h1>
 </div>
 
 <section class="form-section">

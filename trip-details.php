@@ -58,7 +58,7 @@ $alreadyJoined = false;
 if (isLoggedIn() && getUserRole() === 'tourist') {
     $jStmt = $pdo->prepare("
         SELECT 1 FROM bookings
-        WHERE trip_id = ? AND tourist_id = ? AND status != 'cancelled'
+        WHERE trip_id = ? AND tourist_id = ? AND " . bookingNotCancelledPredicate($pdo, 'b') . "
     ");
     $jStmt->execute([$id, getUserId()]);
     $alreadyJoined = (bool) $jStmt->fetchColumn();
@@ -76,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     // Re-check booking status (guard against race)
     $reCheck = $pdo->prepare("
         SELECT 1 FROM bookings
-        WHERE trip_id = ? AND tourist_id = ? AND status != 'cancelled'
+        WHERE trip_id = ? AND tourist_id = ? AND " . bookingNotCancelledPredicate($pdo, 'b') . "
     ");
     $reCheck->execute([$id, getUserId()]);
     $alreadyBooked = (bool) $reCheck->fetchColumn();
@@ -965,7 +965,7 @@ require_once __DIR__ . '/includes/header.php';
             'use strict';
             var lat = <?php echo json_encode($lat); ?>;
             var lng = <?php echo json_encode($lng); ?>;
-            var title = <?php echo json_encode(htmlspecialchars($trip['title'], ENT_QUOTES)); ?>;
+            var title = <?php echo json_encode(translateField($trip, 'title'), JSON_UNESCAPED_UNICODE); ?>;
 
             var miniMap = null;
             var fullMap = null;

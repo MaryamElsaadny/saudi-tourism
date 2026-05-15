@@ -41,12 +41,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $tripImage = $uploaded;
     }
 
+    $ptGuideCol = privateTripGuideColumn($pdo);
     if ($editMode && isset($_POST['trip_id'])) {
-        $stmt = $pdo->prepare("UPDATE privatetrip SET Destination=?, startDate=?, endDate=?, num_persons=?, trip_type=?, budget_min=?, budget_max=?, latitude=?, longitude=?, description=?, trip_image=?, guide_id=?, status='draft' WHERE tripID=? AND touristID=?");
+        $stmt = $pdo->prepare("UPDATE privatetrip SET Destination=?, startDate=?, endDate=?, num_persons=?, trip_type=?, budget_min=?, budget_max=?, latitude=?, longitude=?, description=?, trip_image=?, {$ptGuideCol}=?, status='draft' WHERE tripID=? AND touristID=?");
         $stmt->execute([$destination, $startDate, $endDate, $numPersons, $tripType, $budgetMin, $budgetMax, $lat, $lng, $description, $tripImage, $guide_id, intval($_POST['trip_id']), $touristID]);
         setFlash('success', 'Trip updated! Go to Plan Trip to add places.');
     } else {
-        $stmt = $pdo->prepare("INSERT INTO privatetrip (touristID, Destination, startDate, endDate, num_persons, trip_type, budget_min, budget_max, latitude, longitude, description, trip_image, guide_id, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')");
+        $stmt = $pdo->prepare("INSERT INTO privatetrip (touristID, Destination, startDate, endDate, num_persons, trip_type, budget_min, budget_max, latitude, longitude, description, trip_image, {$ptGuideCol}, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')");
         $stmt->execute([$touristID, $destination, $startDate, $endDate, $numPersons, $tripType, $budgetMin, $budgetMax, $lat, $lng, $description, $tripImage, $guide_id]);
         $newTripID = $pdo->lastInsertId();
         setFlash('success', 'Trip created! Now add some places to your plan.');

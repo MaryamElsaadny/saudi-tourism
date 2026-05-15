@@ -9,8 +9,9 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('guide');
 
-$pageTitle = 'Manage Trip Bookings';
+$pageTitle = t('guide_bookings_title');
 $guideID = getUserId();
+$bookingStatusCol = bookingStatusColumn($pdo);
 
 // --------------------------------------------------
 // Action: Update booking status (new `bookings` table)
@@ -23,12 +24,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['booking_id'], $_POST[
         $upd = $pdo->prepare("
             UPDATE bookings b
             JOIN trips t ON t.id = b.trip_id
-            SET b.status = ?
+            SET b.{$bookingStatusCol} = ?
             WHERE b.id = ? AND t.guide_id = ?
         ");
         $upd->execute([$newStatus, $bookingID, $guideID]);
         if ($upd->rowCount() > 0) {
-            setFlash('success', 'Booking status updated to ' . ucfirst($newStatus) . '.');
+            setFlash('success', sprintf(t('guide_bookings_updated'), ucfirst($newStatus)));
         }
     }
     redirect(baseUrl() . '/guide/bookings.php');
@@ -38,21 +39,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['booking_id'], $_POST[
 // Fetch new bookings (trips table)
 // --------------------------------------------------
 try {
+    $titleCol = sqlLocalizedCol($pdo, 'trips', 'title', 't', 'trip_title');
+    $locCol   = sqlLocalizedCol($pdo, 'trips', 'location', 't', 'location');
     $stmt = $pdo->prepare("
         SELECT
             b.id            AS booking_id,
             b.seats,
             b.booking_date,
-            b.status        AS booking_status,
+            b.{$bookingStatusCol} AS booking_status,
             b.created_at,
             t.id            AS trip_id,
-            t.title         AS trip_title,
-            t.location,
+            {$titleCol},
+            {$locCol},
+            t.title_en,
+            t.title_ar,
             t.start_date,
             t.end_date,
             t.price,
             t.image,
-            t.category,
+            t.category_en,
+            t.category_ar,
             t.max_participants,
             t.current_participants,
             tourist.touristName  AS tourist_name,
@@ -346,9 +352,9 @@ require_once __DIR__ . '/../includes/header.php';
 <!-- Hero -->
 <div class="gbk-hero">
     <div class="gbk-hero__content">
-        <div class="gbk-hero__eyebrow"><i class="fas fa-user-tie"></i> Guide Dashboard</div>
-        <h1 class="gbk-hero__title">Trip Bookings</h1>
-        <p class="gbk-hero__subtitle">Manage tourist bookings for your trips</p>
+        <div class="gbk-hero__eyebrow"><i class="fas fa-user-tie"></i> <?php echo t('guide_bookings_eyebrow'); ?></div>
+        <h1 class="gbk-hero__title"><?php echo t('guide_bookings_title'); ?></h1>
+        <p class="gbk-hero__subtitle"><?php echo t('guide_bookings_sub'); ?></p>
     </div>
 </div>
 
@@ -373,21 +379,21 @@ require_once __DIR__ . '/../includes/header.php';
                 <div class="gbk-stat__icon gbk-stat__icon--total"><i class="fas fa-ticket-alt"></i></div>
                 <div>
                     <div class="gbk-stat__num"><?php echo count($newBookings); ?></div>
-                    <div class="gbk-stat__label">Total Bookings</div>
+                    <div class="gbk-stat__label"><?php echo t('guide_bookings_total'); ?></div>
                 </div>
             </div>
             <div class="gbk-stat">
                 <div class="gbk-stat__icon gbk-stat__icon--pending"><i class="fas fa-clock"></i></div>
                 <div>
                     <div class="gbk-stat__num"><?php echo $pendingCount; ?></div>
-                    <div class="gbk-stat__label">Pending</div>
+                    <div class="gbk-stat__label"><?php echo t('guide_bookings_pending'); ?></div>
                 </div>
             </div>
             <div class="gbk-stat">
                 <div class="gbk-stat__icon gbk-stat__icon--confirmed"><i class="fas fa-check-circle"></i></div>
                 <div>
                     <div class="gbk-stat__num"><?php echo $confirmedCount; ?></div>
-                    <div class="gbk-stat__label">Confirmed</div>
+                    <div class="gbk-stat__label"><?php echo t('guide_bookings_confirmed'); ?></div>
                 </div>
             </div>
         </div>

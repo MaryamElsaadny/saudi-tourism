@@ -298,7 +298,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <i class="fas fa-arrow-left"></i> <?php echo t('admin_back_dashboard'); ?>
             </a>
             <span class="btn btn-primary btn-sm" style="opacity:.7;cursor:not-allowed;">
-                <i class="fas fa-shield-alt"></i> Moderation Only
+                <i class="fas fa-shield-alt"></i> <?php echo t('admin_trips_moderation_only'); ?>
             </span>
         </div>
 

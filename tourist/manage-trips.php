@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('tourist');
 
-$pageTitle = 'My Private Trips';
+$pageTitle = t('tourist_manage_trips_title');
+$ptGuideCol = privateTripGuideColumn($pdo);
 $touristID = getUserId();
 
 // Handle cancel/delete
@@ -18,11 +20,15 @@ if (isset($_GET['delete'])) {
 // Fetch trips with guide info
 $stmt = $pdo->prepare("SELECT pt.*, g.tourName as guideName, g.tourPhoto as guidePhoto 
                        FROM privatetrip pt 
-                       LEFT JOIN tourguide g ON pt.guide_id = g.tourID 
+                       LEFT JOIN tourguide g ON pt.{$ptGuideCol} = g.tourID 
                        WHERE pt.touristID = ? 
                        ORDER BY pt.created_at DESC");
 $stmt->execute([$touristID]);
 $trips = $stmt->fetchAll();
+foreach ($trips as &$tripRow) {
+    normalizePrivateTripRow($tripRow, $pdo);
+}
+unset($tripRow);
 
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -212,7 +218,7 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <div class="page-banner" style="background-image: url('<?php echo photoUrl("البرايفت تريب.png"); ?>');">
-    <h1>Manage My Private Trips</h1>
+    <h1><?php echo t('tourist_manage_banner'); ?></h1>
 </div>
 
 <div class="section">

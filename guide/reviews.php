@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('guide');
 
-$pageTitle = 'Reviews';
+$pageTitle = t('guide_reviews_title');
+$btConfirmed = bookingTripConfirmedPredicate($pdo, 'bt');
 $guideID   = (int)getUserId();
 
 // Reviews tourists wrote ABOUT this guide
@@ -37,7 +39,7 @@ $touristStmt = $pdo->prepare("
         UNION
         SELECT bt.touristID FROM bookingtrip bt
         JOIN grouptrip gt ON gt.tripID=bt.tripID
-        WHERE gt.guideID=? AND bt.bookingState='accepted'
+        WHERE gt.guideID=? AND {$btConfirmed}
         UNION
         SELECT touristID FROM chat WHERE guideID=?
     )
@@ -87,13 +89,13 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <div class="page-banner" style="background-image:url('<?php echo photoUrl("تقيماات السياح.jpeg"); ?>');background-size:cover;background-position:center;">
-    <h1>Reviews</h1>
+    <h1><?php echo t('guide_reviews_title'); ?></h1>
 </div>
 
 <section class="section" style="background:var(--bg-light);min-height:70vh;">
 <div class="container" style="max-width:820px;">
     <a href="<?php echo $base; ?>/guide/index.php" class="btn btn-outline btn-sm" style="margin-bottom:20px;display:inline-flex;align-items:center;gap:8px;">
-        <i class="fas fa-arrow-left"></i> Dashboard
+        <i class="fas fa-arrow-<?php echo isArabic() ? 'right' : 'left'; ?>"></i> <?php echo t('guide_reviews_dashboard'); ?>
     </a>
 
     <!-- Tab Bar -->

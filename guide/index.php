@@ -3,7 +3,7 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('guide');
 
-$pageTitle = 'Tour Guide Dashboard';
+$pageTitle = t('guide_dash_title');
 $guideID = getUserId();
 
 $reqCount = $pdo->prepare("SELECT COUNT(*) FROM requesttour WHERE guideID = ? AND requestState = 'wait'");
@@ -19,7 +19,7 @@ try {
     $bkCount = $pdo->prepare("
         SELECT COUNT(*) FROM bookings b
         JOIN trips t ON t.id = b.trip_id
-        WHERE t.guide_id = ? AND b.status = 'pending'
+        WHERE t.guide_id = ? AND " . bookingPendingPredicate($pdo, 'b') . "
     ");
     $bkCount->execute([$guideID]);
     $pendingNewBooks = $bkCount->fetchColumn();
@@ -31,49 +31,49 @@ require_once __DIR__ . '/../includes/header.php';
 ?>
 
 <div class="page-banner" style="background-image: url('<?php echo photoUrl("تور جايد.jpeg"); ?>');">
-    <h1>Tour Guide Dashboard</h1>
+    <h1><?php echo t('guide_dash_title'); ?></h1>
 </div>
 
 <section class="section">
     <div class="container">
-        <h2 class="section-title">Welcome, <?php echo getUserName(); ?></h2>
-        <p class="section-subtitle">Manage your tours and requests</p>
+        <h2 class="section-title"><?php echo sprintf(t('guide_dash_welcome'), htmlspecialchars(getUserName())); ?></h2>
+        <p class="section-subtitle"><?php echo t('guide_dash_subtitle'); ?></p>
 
         <div class="dashboard-grid">
             <a href="<?php echo $base; ?>/guide/requests.php" class="dash-card">
                 <div class="dash-card-icon"><i class="fas fa-bell"></i></div>
-                <h3>Tour Requests</h3>
-                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;"><?php echo $pendingReqs; ?> pending</p>
+                <h3><?php echo t('guide_card_requests'); ?></h3>
+                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;"><?php echo sprintf(t('guide_card_requests_sub'), (int)$pendingReqs); ?></p>
             </a>
 
             <a href="<?php echo $base; ?>/guide/my-trips.php" class="dash-card">
                 <div class="dash-card-icon"><i class="fas fa-route"></i></div>
-                <h3>My Trips</h3>
-                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;"><?php echo $myTrips; ?> trips</p>
+                <h3><?php echo t('guide_card_trips'); ?></h3>
+                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;"><?php echo sprintf(t('guide_card_trips_sub'), (int)$myTrips); ?></p>
             </a>
 
             <a href="<?php echo $base; ?>/guide/reviews.php" class="dash-card">
                 <div class="dash-card-icon"><i class="fas fa-star"></i></div>
-                <h3>My Reviews</h3>
-                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;">View ratings</p>
+                <h3><?php echo t('guide_card_reviews'); ?></h3>
+                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;"><?php echo t('guide_card_reviews_sub'); ?></p>
             </a>
 
             <a href="<?php echo $base; ?>/guide/chat.php" class="dash-card">
                 <div class="dash-card-icon"><i class="fas fa-comments"></i></div>
-                <h3>Chat with Tourists</h3>
-                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;">Message tourists</p>
+                <h3><?php echo t('guide_card_chat'); ?></h3>
+                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;"><?php echo t('guide_card_chat_sub'); ?></p>
             </a>
 
             <a href="<?php echo $base; ?>/guide/bookings.php" class="dash-card">
                 <div class="dash-card-icon"><i class="fas fa-ticket-alt"></i></div>
-                <h3>Trip Bookings</h3>
-                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;"><?php echo $pendingNewBooks; ?> pending</p>
+                <h3><?php echo t('guide_card_bookings'); ?></h3>
+                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;"><?php echo sprintf(t('guide_card_bookings_sub'), (int)$pendingNewBooks); ?></p>
             </a>
 
             <a href="<?php echo $base; ?>/places.php" class="dash-card">
                 <div class="dash-card-icon"><i class="fas fa-map-marked-alt"></i></div>
-                <h3>Explore Places</h3>
-                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;">Browse locations</p>
+                <h3><?php echo t('guide_card_places'); ?></h3>
+                <p style="color:var(--text-light);font-size:0.85rem;margin-top:5px;"><?php echo t('guide_card_places_sub'); ?></p>
             </a>
         </div>
     </div>

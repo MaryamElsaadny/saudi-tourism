@@ -8,7 +8,7 @@ require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/translations.php';
 requireRole('guide');
 
-$pageTitle = 'Group Trips';
+$pageTitle = t('guide_my_trips_title');
 $guideID = getUserId();
 
 // ---- Handle Create Trip (POST) ----
@@ -18,15 +18,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         redirect(baseUrl() . '/guide/my-trips.php');
     }
 
-    $title = trim(getPost('title'));
-    $desc = trim(getPost('description'));
-    $cityId = (int) getPost('city_id');
-    $location = '';
-    if ($cityId > 0) {
-        $cRow = $pdo->prepare("SELECT name FROM cities WHERE id = ? LIMIT 1");
-        $cRow->execute([$cityId]);
-        $location = $cRow->fetchColumn() ?: '';
-    }
+    $titleEn = trim(getPost('title_en') ?: getPost('title'));
+    $titleAr = trim(getPost('title_ar') ?: getPost('title'));
+    $title   = $titleEn;
+    $descEn  = trim(getPost('description_en') ?: getPost('description'));
+    $descAr  = trim(getPost('description_ar') ?: getPost('description'));
+    $desc    = $descEn;
+    $cityId  = (int) getPost('city_id');
+    $cityNames = fetchCityBilingual($pdo, $cityId);
+    $location = $cityNames['name_en'];
     $price = max(0, (float) getPost('price', '0'));
     $start = getPost('start_date');
     $end = getPost('end_date');
@@ -36,8 +36,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
     // — Server-side validation —
     $errors = [];
-    if ($title === '')
-        $errors[] = 'Trip title is required.';
+    if ($titleEn === '' && $titleAr === '')
+        $errors[] = t('guide_trip_title_required');
     if ($cityId <= 0)
         $errors[] = 'City is required.';
     if ($start === '')
@@ -74,30 +74,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     if ($imageName === null)
         $imageName = null; // no file uploaded — OK
 
-    // — Insert trip —
-    $pdo->prepare("
-        INSERT INTO trips
-            (title, description, location, image, price,
-             start_date, end_date, max_participants, current_participants,
-             guide_id, latitude, longitude, city_id,
-             status_moderation, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'pending', NOW(), NOW())
-    ")->execute([
-                $title,
-                $desc,
-                $location,
-                $imageName,
-                $price,
-                $start,
-                $end,
-                $maxP,
-                $guideID,
-                $lat,
-                $lng,
-                $cityId
-            ]);
+    insertGroupTrip($pdo, [
+        'title_en'          => $titleEn,
+        'title_ar'          => $titleAr,
+        'description_en'    => $descEn,
+        'description_ar'    => $descAr,
+        'location_en'       => $cityNames['name_en'],
+        'location_ar'       => $cityNames['name_ar'],
+        'image'             => $imageName,
+        'price'             => $price,
+        'start_date'        => $start,
+        'end_date'          => $end,
+        'max_participants'  => $maxP,
+        'guide_id'          => $guideID,
+        'latitude'          => $lat,
+        'longitude'         => $lng,
+        'city_id'           => $cityId,
+    ]);
 
-    setFlash('success', '🎉 Trip "' . htmlspecialchars($title) . '" created! It will appear publicly after admin approval.');
+    setFlash('success', t('guide_trip_created_flash'));
     redirect(baseUrl() . '/guide/my-trips.php');
 }
 
@@ -980,7 +975,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="gt-card__img">
                             <?php if ($imageUrl): ?>
                                 <img src="<?php echo htmlspecialchars($imageUrl); ?>"
-                                    alt="<?php echo htmlspecialchars($trip['title']); ?>" loading="lazy">
+                                    alt="<?php echo htmlspecialchars(translateField($trip, 'title')); ?>" loading="lazy">
                             <?php else: ?>
                                 <div class="gt-card__img-placeholder"><i class="fas <?php echo $catIcon; ?>"></i></div>
                             <?php endif; ?>
@@ -1000,11 +995,11 @@ require_once __DIR__ . '/../includes/header.php';
 
                         <!-- Body -->
                         <div class="gt-card__body">
-                            <div class="gt-card__title"><?php echo htmlspecialchars($trip['title']); ?></div>
+                            <div class="gt-card__title"><?php echo htmlspecialchars(translateField($trip, 'title')); ?></div>
                             <div class="gt-card__meta">
                                 <div class="gt-card__meta-row">
                                     <i class="fas fa-map-marker-alt"></i>
-                                    <?php echo htmlspecialchars($trip['location']); ?>
+                                    <?php echo htmlspecialchars(translateField($trip, 'location')); ?>
                                 </div>
                                 <div class="gt-card__meta-row">
                                     <i class="fas fa-calendar-alt"></i>
@@ -1087,13 +1082,9 @@ require_once __DIR__ . '/../includes/header.php';
                     <select id="gt-city_id" name="city_id" required>
                         <option value="">-- Select City --</option>
                         <?php
-                        try {
-                            $cities = $pdo->query("SELECT id, name FROM cities ORDER BY name")->fetchAll();
-                            foreach ($cities as $c) {
-                                $sel = (($_POST['city_id'] ?? '') == $c['id']) ? 'selected' : '';
-                                echo '<option value="' . $c['id'] . '" ' . $sel . '>' . htmlspecialchars($c['name']) . '</option>';
-                            }
-                        } catch (Throwable $e) {
+                        foreach (fetchCitiesForSelect($pdo) as $c) {
+                            $sel = (($_POST['city_id'] ?? '') == $c['id']) ? 'selected' : '';
+                            echo '<option value="' . (int) $c['id'] . '" ' . $sel . '>' . htmlspecialchars($c['name']) . '</option>';
                         }
                         ?>
                     </select>

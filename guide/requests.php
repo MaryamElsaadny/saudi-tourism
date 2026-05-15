@@ -1,10 +1,12 @@
 <?php
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('guide');
 
-$pageTitle = 'Tour Requests';
+$pageTitle = t('guide_requests_title');
 $guideID = getUserId();
+$ptGuideCol = privateTripGuideColumn($pdo);
 
 // 1. Handle Status Actions
 if (isset($_GET['status_update'])) {
@@ -14,9 +16,9 @@ if (isset($_GET['status_update'])) {
     
     if (in_array($newStatus, $allowed)) {
         $notes = getGet('notes');
-        $stmt = $pdo->prepare("UPDATE privatetrip SET status = ?, guide_notes = ? WHERE tripID = ? AND guide_id = ?");
+        $stmt = $pdo->prepare("UPDATE privatetrip SET status = ?, guide_notes = ? WHERE tripID = ? AND {$ptGuideCol} = ?");
         $stmt->execute([$newStatus, $notes, $tripID, $guideID]);
-        setFlash('success', 'Trip request updated to: ' . ucfirst($newStatus));
+        setFlash('success', t('guide_requests_updated') . ': ' . ucfirst($newStatus));
     }
     redirect(baseUrl() . '/guide/requests.php');
 }
@@ -26,7 +28,7 @@ if (isset($_GET['status_update'])) {
 $privRequests = $pdo->prepare("SELECT pt.*, t.touristName, t.touristEmail, t.touristPhoto 
                                FROM privatetrip pt 
                                JOIN tourist t ON pt.touristID = t.touristID 
-                               WHERE pt.guide_id = ? 
+                               WHERE pt.{$ptGuideCol} = ? 
                                AND pt.status IN ('pending', 'accepted', 'rejected', 'modified')
                                ORDER BY (pt.status = 'pending') DESC, pt.created_at DESC");
 $privRequests->execute([$guideID]);
@@ -155,7 +157,7 @@ require_once __DIR__ . '/../includes/header.php';
 </style>
 
 <div class="page-banner" style="background-image: url('<?php echo photoUrl("تور ريكويست.jpeg"); ?>');">
-    <h1>Tour Requests</h1>
+    <h1><?php echo t('guide_requests_title'); ?></h1>
 </div>
 
 <div class="section">

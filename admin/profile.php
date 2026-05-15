@@ -37,7 +37,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div>
         <div style="background:#fff;border-radius:18px;box-shadow:0 4px 24px rgba(0,0,0,.07);padding:36px 32px;">
             <!-- Avatar -->
-            <div style="text-align:center;margin-bottom:24px;position:relative;display:inline-block;left:50%;transform:translateX(-50%);">
+            <div style="text-align:center;margin-bottom:24px;position:relative;display:block;width:fit-content;margin-left:auto;margin-right:auto;">
                 <?php if (!empty($admin['adminPhoto'])): ?>
                     <img id="avatarPreview" src="<?php echo $base; ?>/uploads/profiles/<?php echo htmlspecialchars($admin['adminPhoto']); ?>" alt="" style="width:130px;height:130px;border-radius:50%;object-fit:cover;border:4px solid var(--bg-light);box-shadow:0 4px 20px rgba(0,0,0,.12);display:block;">
                 <?php else: ?>

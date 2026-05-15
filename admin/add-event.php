@@ -191,7 +191,7 @@ if ($editMode && !empty($event)) {
 }
 ?>
 <div class="page-banner" style="background-image:url('<?php echo htmlspecialchars($bannerImg); ?>')">
-    <h1><?php echo $editMode ? 'Update Event' : 'Add New Event'; ?></h1>
+    <h1><?php echo $editMode ? t('admin_update_event_title') : t('admin_add_event_title'); ?></h1>
 </div>
 
 <section class="form-section"><div class="form-container wide">

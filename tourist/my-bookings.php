@@ -4,10 +4,12 @@
 // Smart Tourism KSA
 // =============================================
 require_once __DIR__ . '/../includes/functions.php';
+require_once __DIR__ . '/../includes/translations.php';
 require_once __DIR__ . '/../config/database.php';
 requireRole('tourist');
 
-$pageTitle = 'My Bookings';
+$pageTitle = t('tourist_bookings_title');
+$bookingStatusCol = bookingStatusColumn($pdo);
 $touristID = getUserId();
 
 // --------------------------------------------------
@@ -19,8 +21,8 @@ if (isset($_GET['cancel']) && is_numeric($_GET['cancel'])) {
     $stmt = $pdo->prepare("
         UPDATE bookings b
         JOIN trips t ON t.id = b.trip_id
-        SET b.status = 'cancelled'
-        WHERE b.id = ? AND b.tourist_id = ? AND b.status = 'pending' AND t.start_date > CURDATE()
+        SET b.{$bookingStatusCol} = 'cancelled'
+        WHERE b.id = ? AND b.tourist_id = ? AND b.{$bookingStatusCol} = 'pending' AND t.start_date > CURDATE()
     ");
     $stmt->execute([$cancelID, $touristID]);
     if ($stmt->rowCount() > 0) {
@@ -50,18 +52,25 @@ if ($filter === 'upcoming') {
 // Fetch bookings
 // --------------------------------------------------
 try {
+    $titleCol = sqlLocalizedCol($pdo, 'trips', 'title', 't', 'title');
+    $locCol   = sqlLocalizedCol($pdo, 'trips', 'location', 't', 'location');
+    $catCol   = pdo_has_column($pdo, 'trips', 'category_en')
+        ? sqlLocalizedCol($pdo, 'trips', 'category', 't', 'category')
+        : 't.category AS category';
     $stmt = $pdo->prepare("
         SELECT
             b.id            AS booking_id,
             b.seats,
             b.booking_date,
-            b.status        AS booking_status,
+            b.{$bookingStatusCol} AS booking_status,
             b.created_at,
             t.id            AS trip_id,
-            t.title,
-            t.location,
+            {$titleCol},
+            {$locCol},
+            t.title_en,
+            t.title_ar,
             t.image,
-            t.category,
+            {$catCol},
             t.price,
             t.start_date,
             t.end_date,

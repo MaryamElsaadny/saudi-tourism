@@ -278,7 +278,7 @@ require_once __DIR__ . '/../includes/header.php';
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 
 <div class="page-banner" style="background-image:url('https://images.unsplash.com/photo-1586724237569-f3d0c1dee8c6?w=1200')">
-    <h1>Manage Cities</h1>
+    <h1><?php echo t('admin_cities_title'); ?></h1>
 </div>
 
 <style>

@@ -11,7 +11,13 @@ requireRole('guide');
 $pageTitle = 'Add Group Trip';
 
 try {
-    $regions = $pdo->query("SELECT id, name FROM regions ORDER BY name")->fetchAll();
+    $lang = currentLang();
+    if (pdo_has_column($pdo, 'regions', 'name_en')) {
+        $rName   = $lang === 'ar' ? 'name_ar' : 'name_en';
+        $regions = $pdo->query("SELECT id, {$rName} AS name FROM regions ORDER BY {$rName}")->fetchAll();
+    } else {
+        $regions = $pdo->query('SELECT id, name FROM regions ORDER BY name')->fetchAll();
+    }
 } catch (Throwable $e) {
     $regions = [];
 }
@@ -22,12 +28,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $title = getPost('title');
     $description = getPost('description');
-    $cityId = (int) getPost('city_id') ?: null;
-    $location = '';
+    $cityId    = (int) getPost('city_id') ?: null;
+    $cityNames = ['name_en' => '', 'name_ar' => ''];
+    $location  = '';
     if ($cityId) {
-        $cRow = $pdo->prepare("SELECT name FROM cities WHERE id=? LIMIT 1");
-        $cRow->execute([$cityId]);
-        $location = $cRow->fetchColumn() ?: '';
+        $cityNames = fetchCityBilingual($pdo, $cityId);
+        $location  = $cityNames['name_en'];
     }
 
     $price = (float) getPost('price', '0');
@@ -43,25 +49,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $imageName = 'default-trip.jpg';
     }
 
-    $pdo->prepare("
-        INSERT INTO trips (title, description, location, image, price,
-                           start_date, end_date, max_participants, current_participants,
-                           guide_id, latitude, longitude, city_id, status, status_moderation, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'upcoming', 'pending', NOW(), NOW())
-    ")->execute([
-                $title,
-                $description,
-                $location,
-                $imageName,
-                $price,
-                $startDate,
-                $endDate,
-                $maxPart,
-                $guideId,
-                $lat,
-                $lng,
-                $cityId
-            ]);
+    insertGroupTrip($pdo, [
+        'title_en'         => $title,
+        'title_ar'         => $title,
+        'description_en'   => $description,
+        'description_ar'   => $description,
+        'location_en'      => $cityNames['name_en'] ?? $location,
+        'location_ar'      => $cityNames['name_ar'] ?? $location,
+        'image'            => $imageName,
+        'price'            => $price,
+        'start_date'       => $startDate,
+        'end_date'         => $endDate,
+        'max_participants' => $maxPart,
+        'guide_id'         => $guideId,
+        'latitude'         => $lat,
+        'longitude'        => $lng,
+        'city_id'          => $cityId,
+    ]);
 
     setFlash('success', 'Trip created and is pending approval!');
     redirect(baseUrl() . '/trips.php');

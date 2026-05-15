@@ -76,6 +76,172 @@ function bookingConfirmedPredicate(PDO $pdo, ?string $alias = 'b'): string
     return $prefix . $col . " = 'confirmed'";
 }
 
+/**
+ * SQL expression for a localized DB column (e.g. cities.name_en / name_ar).
+ */
+function sqlLocalizedExpr(PDO $pdo, string $table, string $field, ?string $alias = null, ?string $lang = null): string
+{
+    $lang   = $lang ?? ($GLOBALS['currentLang'] ?? 'en');
+    $prefix = ($alias !== null && $alias !== '') ? $alias . '.' : '';
+    if (pdo_has_column($pdo, $table, $field . '_en')) {
+        return $prefix . $field . ($lang === 'ar' ? '_ar' : '_en');
+    }
+    return $prefix . $field;
+}
+
+/** SELECT fragment: localized column AS alias. */
+function sqlLocalizedCol(PDO $pdo, string $table, string $field, ?string $alias = null, ?string $as = null, ?string $lang = null): string
+{
+    $as = $as ?? $field;
+    return sqlLocalizedExpr($pdo, $table, $field, $alias, $lang) . ' AS ' . $as;
+}
+
+/** Column on privatetrip that stores assigned guide (guide_id or guideID). */
+function privateTripGuideColumn(PDO $pdo): string
+{
+    return pdo_has_column($pdo, 'privatetrip', 'guide_id') ? 'guide_id' : 'guideID';
+}
+
+/** bookingtrip state column name. */
+function bookingTripStateColumn(PDO $pdo): string
+{
+    return pdo_has_column($pdo, 'bookingtrip', 'bookingState_en') ? 'bookingState_en' : 'bookingState';
+}
+
+/** SQL: group booking is confirmed/accepted. */
+function bookingTripConfirmedPredicate(PDO $pdo, ?string $alias = 'bt'): string
+{
+    $col    = bookingTripStateColumn($pdo);
+    $prefix = ($alias !== null && $alias !== '') ? $alias . '.' : '';
+    if ($col === 'bookingState_en') {
+        return $prefix . $col . " = 'confirmed'";
+    }
+    return $prefix . $col . " IN ('accepted', 'confirmed')";
+}
+
+/** SQL: booking is not cancelled. */
+function bookingNotCancelledPredicate(PDO $pdo, ?string $alias = 'b'): string
+{
+    $prefix = ($alias !== null && $alias !== '') ? $alias . '.' : '';
+    if (pdo_has_column($pdo, 'bookings', 'status_en')) {
+        return $prefix . 'status_en != \'cancelled\'';
+    }
+    return $prefix . 'status != \'cancelled\'';
+}
+
+/** SQL: booking is pending. */
+function bookingPendingPredicate(PDO $pdo, ?string $alias = 'b'): string
+{
+    $col    = pdo_has_column($pdo, 'bookings', 'status_en') ? 'status_en' : 'status';
+    $prefix = ($alias !== null && $alias !== '') ? $alias . '.' : '';
+    return $prefix . $col . " = 'pending'";
+}
+
+/** Status column for UPDATE bookings SET status = 'cancelled'. */
+function bookingStatusColumn(PDO $pdo): string
+{
+    return pdo_has_column($pdo, 'bookings', 'status_en') ? 'status_en' : 'status';
+}
+
+/** Cities for &lt;select&gt; dropdowns [{id, name}, ...]. */
+function fetchCitiesForSelect(PDO $pdo, ?string $lang = null): array
+{
+    $lang = $lang ?? ($GLOBALS['currentLang'] ?? 'en');
+    if (pdo_has_column($pdo, 'cities', 'name_en')) {
+        $nameCol = $lang === 'ar' ? 'name_ar' : 'name_en';
+        $sql     = "SELECT id, {$nameCol} AS name FROM cities
+                    WHERE (is_deleted IS NULL OR is_deleted = 0)
+                    ORDER BY {$nameCol}";
+        return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+    }
+    return $pdo->query('SELECT id, name FROM cities ORDER BY name')->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/** City row with name_en and name_ar for trip inserts. */
+function fetchCityBilingual(PDO $pdo, int $cityId): array
+{
+    if ($cityId <= 0) {
+        return ['name_en' => '', 'name_ar' => ''];
+    }
+    if (pdo_has_column($pdo, 'cities', 'name_en')) {
+        $st = $pdo->prepare('SELECT name_en, name_ar FROM cities WHERE id = ? LIMIT 1');
+        $st->execute([$cityId]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        return [
+            'name_en' => $row['name_en'] ?? '',
+            'name_ar' => $row['name_ar'] ?? '',
+        ];
+    }
+    $st = $pdo->prepare('SELECT name AS name_en, name AS name_ar FROM cities WHERE id = ? LIMIT 1');
+    $st->execute([$cityId]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    return ['name_en' => $row['name_en'] ?? '', 'name_ar' => $row['name_ar'] ?? ''];
+}
+
+/** Normalize privatetrip row so guide_id is always set for templates. */
+function normalizePrivateTripRow(array &$row, PDO $pdo): void
+{
+    $col = privateTripGuideColumn($pdo);
+    if ($col === 'guideID' && !isset($row['guide_id'])) {
+        $row['guide_id'] = $row['guideID'] ?? null;
+    }
+}
+
+/** Insert a group trip (bilingual or legacy schema). */
+function insertGroupTrip(PDO $pdo, array $data): void
+{
+    $guideId = $data['guide_id'];
+    if (pdo_has_column($pdo, 'trips', 'title_en')) {
+        $pdo->prepare("
+            INSERT INTO trips
+                (title_en, title_ar, description_en, description_ar,
+                 location_en, location_ar, image, price,
+                 start_date, end_date, max_participants, current_participants,
+                 guide_id, latitude, longitude, city_id,
+                 status_moderation, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'pending', NOW(), NOW())
+        ")->execute([
+            $data['title_en'],
+            $data['title_ar'],
+            $data['description_en'] ?? '',
+            $data['description_ar'] ?? '',
+            $data['location_en'] ?? '',
+            $data['location_ar'] ?? '',
+            $data['image'],
+            $data['price'],
+            $data['start_date'],
+            $data['end_date'],
+            $data['max_participants'],
+            $guideId,
+            $data['latitude'],
+            $data['longitude'],
+            $data['city_id'],
+        ]);
+        return;
+    }
+    $pdo->prepare("
+        INSERT INTO trips
+            (title, description, location, image, price,
+             start_date, end_date, max_participants, current_participants,
+             guide_id, latitude, longitude, city_id,
+             status, status_moderation, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'upcoming', 'pending', NOW(), NOW())
+    ")->execute([
+        $data['title_en'],
+        $data['description_en'] ?? '',
+        $data['location_en'] ?? '',
+        $data['image'],
+        $data['price'],
+        $data['start_date'],
+        $data['end_date'],
+        $data['max_participants'],
+        $guideId,
+        $data['latitude'],
+        $data['longitude'],
+        $data['city_id'],
+    ]);
+}
+
 initLang();
 
 // Get base URL dynamically

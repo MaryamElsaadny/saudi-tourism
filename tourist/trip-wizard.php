@@ -105,58 +105,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_SERVER['HTTP_X_REQUESTED_W
   exit;
 }
 
-// ── Load seasons for Step 1 (safe — table may not exist yet) ──
+// ── Load seasons for Step 1 ──
 $seasons = [];
 $dbSetupNeeded = false;
 $dbSetupMessage = '';
+$wzLang = $GLOBALS['currentLang'] ?? 'en';
 
 try {
-  // Check if the seasons table exists via INFORMATION_SCHEMA
-  $chk = $pdo->prepare("
-        SELECT COUNT(*) FROM information_schema.tables
-        WHERE table_schema = DATABASE() AND table_name = 'seasons'
-    ");
-  $chk->execute();
-  $tableExists = (bool) $chk->fetchColumn();
-
-  if (!$tableExists) {
-    // Auto-create seasons + seed with minimal inline SQL
-    $pdo->exec("
-            CREATE TABLE IF NOT EXISTS seasons (
-                id          INT AUTO_INCREMENT PRIMARY KEY,
-                name        VARCHAR(50) NOT NULL UNIQUE,
-                description TEXT,
-                icon        VARCHAR(10) DEFAULT '🌿',
-                created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-        ");
-    $pdo->exec("
-            INSERT IGNORE INTO seasons (name, description, icon) VALUES
-            ('Winter',  'Cool desert nights and perfect outdoor weather.', '❄️'),
-            ('Summer',  'Beach and sea season along the Red Sea coast.',    '☀️'),
-            ('Spring',  'Blooming rose farms and lush green mountains.',    '🌸'),
-            ('Special', 'Major festivals: Riyadh Season, Ramadan, Eid.',   '🎉');
-        ");
-    $dbSetupNeeded = true;
-    $dbSetupMessage = 'Database tables were created automatically. Run the full migration for complete functionality.';
+  if (pdo_has_column($pdo, 'seasons', 'name_en')) {
+    $sName = $wzLang === 'ar' ? 'name_ar' : 'name_en';
+    $sDesc = $wzLang === 'ar' ? 'description_ar' : 'description_en';
+    $seasons = $pdo->query("SELECT id, {$sName} AS name, {$sDesc} AS description, icon FROM seasons ORDER BY id")->fetchAll();
+  } else {
+    $seasons = $pdo->query('SELECT id, name, description, icon FROM seasons ORDER BY id')->fetchAll();
   }
-
-  $seasons = $pdo->query("SELECT id, name, description, icon FROM seasons ORDER BY id")->fetchAll();
-
 } catch (Throwable $e) {
   error_log('[TripWizard] seasons load error: ' . $e->getMessage());
-  // Hard-coded fallback so the page never crashes
   $seasons = [
-    ['id' => 1, 'name' => 'Winter', 'description' => 'Cool desert nights and perfect outdoor weather.', 'icon' => '❄️'],
-    ['id' => 2, 'name' => 'Summer', 'description' => 'Beach and sea season along the Red Sea coast.', 'icon' => '☀️'],
-    ['id' => 3, 'name' => 'Spring', 'description' => 'Blooming rose farms and lush green mountains.', 'icon' => '🌸'],
-    ['id' => 4, 'name' => 'Special', 'description' => 'Major festivals: Riyadh Season, Ramadan, Eid.', 'icon' => '🎉'],
+    ['id' => 1, 'name' => t('season_winter'),  'description' => '', 'icon' => '❄️'],
+    ['id' => 2, 'name' => t('season_summer'),  'description' => '', 'icon' => '☀️'],
+    ['id' => 3, 'name' => t('season_spring'),  'description' => '', 'icon' => '🌸'],
+    ['id' => 4, 'name' => t('season_special'), 'description' => '', 'icon' => '🎉'],
   ];
-  $dbSetupNeeded = true;
-  $dbSetupMessage = 'Database setup required. Please run <strong>smart_tourism_migration_v3.sql</strong> in phpMyAdmin. Some features may be limited.';
 }
 
-$pageTitle = 'Trip Wizard';
+$pageTitle = t('wz_title');
 require_once __DIR__ . '/../includes/header.php';
 $csrf = generateCSRF();
 ?>
@@ -1244,10 +1217,10 @@ $csrf = generateCSRF();
   <div class="wz-hero__content">
     <div
       style="display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:50px;padding:5px 18px;color:rgba(255,255,255,.88);font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:14px">
-      <i class="fas fa-magic"></i> AI-Powered Trip Planner
+      <i class="fas fa-magic"></i> <?php echo t('wz_hero_badge'); ?>
     </div>
-    <h1>Plan Your Perfect Saudi Trip</h1>
-    <p>Answer 3 questions — get a personalised itinerary in seconds</p>
+    <h1><?php echo t('wz_hero_title'); ?></h1>
+    <p><?php echo t('wz_hero_sub'); ?></p>
   </div>
 </div>
 
@@ -1282,17 +1255,16 @@ $csrf = generateCSRF();
     <div style="text-align:center;margin-bottom:32px">
       <div
         style="display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--wz-border);border-radius:50px;padding:6px 20px;font-size:.8rem;font-weight:700;color:var(--wz-green-lt);box-shadow:var(--wz-shadow);margin-bottom:16px">
-        <i class="fas fa-route"></i> How would you like to plan your trip?
+        <i class="fas fa-route"></i> <?php echo t('wz_gateway_eyebrow'); ?>
       </div>
-      <h2 style="font-size:1.7rem;font-weight:800;color:var(--wz-dark);margin:0 0 8px">Choose Your Starting Point</h2>
-      <p style="color:var(--wz-muted);font-size:.95rem;margin:0">Three ways to discover your perfect Saudi Arabia
-        adventure</p>
+      <h2 style="font-size:1.7rem;font-weight:800;color:var(--wz-dark);margin:0 0 8px"><?php echo t('wz_gateway_title'); ?></h2>
+      <p style="color:var(--wz-muted);font-size:.95rem;margin:0"><?php echo t('wz_gateway_sub'); ?></p>
     </div>
     <div class="wz-gateway">
       <!-- Card 1: By Season -->
       <div class="gw-card" onclick="openMode('season')">
         <div class="gw-icon"><i class="fas fa-cloud-sun"></i></div>
-        <div class="gw-title">By Season</div>
+        <div class="gw-title"><?php echo t('wz_mode_season'); ?></div>
         <div class="gw-desc">Tell us when you're travelling and we'll match you to the perfect cities and experiences
           for that time of year.</div>
         <div class="gw-examples">
@@ -1302,12 +1274,12 @@ $csrf = generateCSRF();
           <span class="gw-pill">🍂 Autumn</span>
           <span class="gw-pill">🎉 Special</span>
         </div>
-        <button class="gw-btn"><i class="fas fa-arrow-right"></i> Start by Season</button>
+        <button class="gw-btn"><i class="fas fa-arrow-<?php echo isArabic() ? 'left' : 'right'; ?>"></i> <?php echo t('wz_mode_season_btn'); ?></button>
       </div>
       <!-- Card 2: Special Events -->
       <div class="gw-card" onclick="openMode('events')">
         <div class="gw-icon"><i class="fas fa-star"></i></div>
-        <div class="gw-title">Special Events</div>
+        <div class="gw-title"><?php echo t('wz_mode_events'); ?></div>
         <div class="gw-desc">Explore Saudi Arabia's biggest festivals and events — from Riyadh Season to Ramadan nights
           and heritage trails.</div>
         <div class="gw-examples">
@@ -1316,12 +1288,12 @@ $csrf = generateCSRF();
           <span class="gw-pill">🕌 Ramadan</span>
           <span class="gw-pill">🏎️ F1</span>
         </div>
-        <button class="gw-btn"><i class="fas fa-calendar-star"></i> Browse Events</button>
+        <button class="gw-btn"><i class="fas fa-calendar-star"></i> <?php echo t('wz_mode_events_btn'); ?></button>
       </div>
       <!-- Card 3: Direct Search -->
       <div class="gw-card" onclick="openMode('search')">
         <div class="gw-icon"><i class="fas fa-search"></i></div>
-        <div class="gw-title">Direct Search</div>
+        <div class="gw-title"><?php echo t('wz_mode_search'); ?></div>
         <div class="gw-desc">Already have a destination in mind? Search by city, place, or attraction and instantly get
           everything you need.</div>
         <div class="gw-examples">

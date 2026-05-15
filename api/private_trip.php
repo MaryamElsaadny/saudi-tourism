@@ -70,7 +70,8 @@ switch ($action) {
         $tripID = intval($_POST['trip_id']);
         
         // Verify ownership, get status, and verify a guide is assigned
-        $stmt = $pdo->prepare("SELECT status, guide_id FROM privatetrip WHERE tripID = ? AND touristID = ?");
+        $ptGuideCol = privateTripGuideColumn($pdo);
+        $stmt = $pdo->prepare("SELECT status, {$ptGuideCol} AS guide_id FROM privatetrip WHERE tripID = ? AND touristID = ?");
         $stmt->execute([$tripID, $userID]);
         $row = $stmt->fetch();
         

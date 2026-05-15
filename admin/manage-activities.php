@@ -190,7 +190,7 @@ require_once __DIR__ . '/../includes/header.php';
 
 <div class="page-banner"
     style="background-image:url('https://images.unsplash.com/photo-1533105079780-92b9be482077?w=1200')">
-    <h1>Manage Activities</h1>
+    <h1><?php echo t('admin_activities_title'); ?></h1>
 </div>
 
 <style>
